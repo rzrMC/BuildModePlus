@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.2
+- Items you haven't unlocked yet show up greyed out with a "Locked" tag and the level they need. Hover one to see the full requirement, clicking it tells you instead of trying to place it. They sit after the things you can build
+- Settings has a new "Locked items" option if you'd rather hide them
+- Fixed: with Second Floor, the upper floor could show up in the ground view when it loaded after the map was already open
+- Fixed: things upstairs could stay invisible after closing the map in the ground view
+
 ## 1.4.1
 - Fixed: item pictures in the build menu showed a blank box. 1.4.0 never loaded the game's pictures (or its colors and tab icons)
 
