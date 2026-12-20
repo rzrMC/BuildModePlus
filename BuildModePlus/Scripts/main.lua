@@ -2251,6 +2251,11 @@ function MX.liveOf(cls)
     if safe(function() return p.a:IsA(c) end) == true then out[#out + 1] = p.a end
   end
   if not MX.liveLogged then MX.liveLogged = {} end
+  MX.liveSeen = MX.liveSeen or {}
+  -- once the build list has shown this kind of thing, it's the truth: none left means none left.
+  -- falling back to the object list then would count sold racks that haven't gone away yet
+  if #out == 0 and MX.liveSeen[cls] then return out end
+  if #out > 0 then MX.liveSeen[cls] = true end
   if #out == 0 then
     if not MX.liveLogged["miss" .. cls] then
       MX.liveLogged["miss" .. cls] = true
@@ -3034,7 +3039,11 @@ function MX.drawBar()
       end
     end
     if MX.moving then hintRow({ { "LMB", "Put it here" }, { "R", "Turn" }, { "RMB", "Cancel" }, { "Esc", "Cancel" } }) elseif MX.renaming then hintRow({ { "Type", "New name" }, { "Shift", "Capitals" }, { "Enter", "Save" }, { "Esc", "Cancel" } })
-    elseif MX.searching then hintRow({ { "Type", "Find" }, { "Enter", "Next match" }, { "Backspace", "Delete" }, { "Esc", "Stop typing" } }) else
+    elseif MX.searching then hintRow({ { "Type", "Find" }, { "Enter", "Next match" }, { "Backspace", "Delete" }, { "Esc", "Stop typing" } })
+    elseif (cfg.mapOverlay or 0) == 4 then
+      -- the coolant overlay explains itself
+      hintRow({ { "LMB", "Select" }, { "WASD", "Move" }, { "Lines", "What feeds what" }, { "Green", "Coolant OK" }, { "Red", "Coolant problem" }, { "Grey", "Air cooled" }, { "Esc", "Close" } })
+    else
     hintRow({ { "LMB", "Select" }, { "RMB", "Turn" }, { "Wheel", "Zoom" }, { "WASD", "Move" }, { MX.KEYCHOICES[cfg.keyBuild or 3], "Build" }, { "Esc", "Close" } })
     end
   elseif MX.mode == "settings" then
@@ -4144,10 +4153,14 @@ for i, k in ipairs(KEYS.Actions) do bind(k, function() if mode() == "map" then m
 -- the map reads the mouse every frame; key binds only stand in if that never works on this PC
 local function mapFallback(right)
   later(120, function()
-    if map.open and not MX.works then MX.fallbackClicked = true; mapClick(right) end
+    if map.open and not MX.works then
+      MX.fallbackClicked = true
+      -- a click while typing stops typing first, same as on the normal path
+      if right then mapClick(true) else MX.leftClick() end
+    end
   end)
 end
-bind({ Key.LEFT_MOUSE_BUTTON }, function() if mode() == "map" then mapFallback(false) end end)
+bind({ Key.LEFT_MOUSE_BUTTON }, function() local m = mode(); if m == "map" or m == "type" then mapFallback(false) end end)
 bind({ Key.RIGHT_MOUSE_BUTTON }, function() if mode() == "map" then mapFallback(true) end end)
 for _, ch in ipairs({ "A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z" }) do
   bind({ Key[ch] }, function() if mode() == "type" then MX.typeChar(ch:lower()) end end)
@@ -4852,7 +4865,9 @@ function MX.ov(it)
       if type(tier) == "number" and tier >= cs.liquidFrom and rt and rt.st and rt.st ~= 0 then
         local cf = safe(function() return it.a.Runtime.CoolingFactor end)
         local cause = safe(function() return it.a.Runtime.RackCoolingCause end)
+        local src = safe(function() return it.a.CoolingSource end)
         if cause == 11 then t, c = "Loop fouled", S.bad
+        elseif src == nil or not valid(src) then t, c = "Liquid · not connected", S.bad
         elseif type(cf) == "number" then
           local v = math.max(0, math.min(1, cf))
           t = string.format("Liquid · %d%% cooled", math.floor(v * 100 + 0.5)); c = grade(v)
