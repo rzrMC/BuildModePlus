@@ -1,0 +1,74 @@
+# Changelog
+
+## 1.4.0
+- Works with the DCT ModKit and ModRack now. The same folder runs from `ue4ss\Mods` or from `DCTMods`, and if it's in both, the `DCTMods` one wins
+- Buildables other mods add show up in the build menu (with their own pictures under the ModKit), and the menu notices when new ones get added
+- Racks from the game's Cable management tab (like the Fiber Cabinet) are in the build menu now
+- Keys get read on the game thread instead of through UE4SS key binds. Those have crashed games when lots of mods hook stuff at the same time
+- Quick taps don't get missed anymore, even when a key goes down and up inside one frame
+- The map won't open while a chat box or another mod's window has the keys
+- Settings warns you when a key is used by another mod you have (MultiMove, Network Security, Poster, The Office, SLA Diagnose, FastFeet, AutoCounter)
+- Second Floor installed through ModRack works too (its floor file lives in `DCTMods` there)
+- Hidden helper objects other mods put in the world get left off the map
+- Fixed: the build menu jumped to the wrong tab after your first build in a fresh install
+- Fixed: a fresh install without the `out` folder couldn't write its logs
+- Other mods can check if the map is open, see "For modders" in the README
+
+## 1.3.5
+- Crash recorder doesn't scan the game's crash folder anymore (that needed a shell command). It just keeps its own black box now, `out/blackbox_prev.txt`
+- Removed AddMoney/AddTokens from the update check list. They were leftovers and never actually called
+
+## 1.3.4
+- Ground/Upper switch was spilling off the right side of the bar. Moved it up next to Overlay and made the bar a bit wider when Second Floor is installed
+- Works on 1.0.2b
+
+## 1.3.3
+- Machine labels stop piling on top of each other in busy spots. The ones nearest the middle of the screen stay, the rest turn into dots
+- Labels at the edge of the screen turn into dots instead of getting cut off
+- Settings tab cleaned up. Keys that clash with the game get a warning icon, hover it to see why
+- Build cards: names fit better, free stuff says "Free"
+- "Your hall" shows "No racks yet" instead of "0 racks · 0 running"
+- V and X shortcuts added to the hint row in Build
+- Recent builds are remembered between sessions
+
+## 1.3.0
+- Shortcuts: V select, X bulldozer, Ctrl+C / Ctrl+V copy and paste
+- Tooltips on the bar buttons
+- R and F zoom toward the cursor like the wheel does
+- Camera smoothing is the same at any fps, and the camera stays near your hall instead of drifting off
+- After a game update you get a quick notice saying whether everything still works
+- Racks can be copied, duplicated and redone now (they're not in the game's build registry so they get matched by type)
+
+## 1.2.1
+- Removed a bunch of old unused code, file is about 30% smaller
+
+## 1.2.0 (first public release)
+- Tips the first time you open the map
+- Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y actually work reliably now
+- Undoing a build or paste can be redone
+- "Your hall" counts update once the map finishes finding everything
+- Action wheel doesn't go under the bottom bar anymore
+- Small wording fixes
+
+## 1.1.5
+- Paste preview shows the real 3D models
+- Roof beams don't block the upper floor view anymore
+
+## 1.1.3
+- Name tags follow machines while you move them
+- Option to hide the game HUD while the map is open
+
+## 1.1.2
+- Money box always visible, big numbers shown properly ($1.00Q instead of $1000.0T)
+- Green ghost + price while placing
+- Undo lights up as soon as there's something to undo
+- Overlay labels clear when you turn the overlay off
+- Bulldozer marks stuff red before it goes
+- Search clears when you close the map
+- Setting a new key in Settings doesn't move the camera anymore
+
+## 1.1.0
+- Settings tab, click-to-set keys, Second Floor support
+
+## 1.0
+- Map, action wheel, build menu, select, paste, bulldozer, overlays, search, crash recorder
