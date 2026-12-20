@@ -4,11 +4,7 @@ A top-down map and build mode for Data Center Tycoon. Hit M and you get a bird's
 
 Unofficial fan mod, not made by or affiliated with the devs.
 
-![Build Mode+](media/screenshot.png)
-
-
 https://github.com/user-attachments/assets/afda8fdb-47a6-4cf9-aa1a-3b0bfd1228ac
-
 
 Download the latest zip from [Releases](../../releases).
 
