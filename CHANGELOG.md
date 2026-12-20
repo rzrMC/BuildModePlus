@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.4.1
+- Fixed: item pictures in the build menu showed a blank box. 1.4.0 never loaded the game's pictures (or its colors and tab icons)
+
 ## 1.4.0
 - Works with the DCT ModKit and ModRack now. The same folder runs from `ue4ss\Mods` or from `DCTMods`, and if it's in both, the `DCTMods` one wins
 - Buildables other mods add show up in the build menu (with their own pictures under the ModKit), and the menu notices when new ones get added
