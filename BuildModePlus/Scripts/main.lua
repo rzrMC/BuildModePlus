@@ -7,7 +7,7 @@
   works with DCT Second Floor if it's installed.
 ]]
 local MOD_NAME, TITLE = "BuildModePlus", "Build Mode+"
-local VERSION = "1.4.1"
+local VERSION = "1.4.2"
 -- the DCT ModKit (what the ModRack launcher installs) runs us from DCTMods\BuildModePlus and hands us a DCT table.
 -- without it we're a plain UE4SS mod in ue4ss\Mods\BuildModePlus. the game's working folder is Win64 either way
 local KIT = type(DCT) == "table" and type(DCT.mod) == "table" and DCT or nil
@@ -52,7 +52,7 @@ local DEFAULTS = {
   keyMap = 1, keyBuild = 3,        -- index into MX.KEYCHOICES (M, B)
   mapTilt = 1, mapOverlay = 0, mapHideHud = true, moneyBox = true,
   mapNames = true, mapHealth = true, mapProblems = false, mapRoofs = true, mapEdge = true,
-  snapGuides = true, paste3D = true, dozeConfirm = true,
+  snapGuides = true, paste3D = true, dozeConfirm = true, showLocked = true,
   panSpeed = 2, zoomSpeed = 2,
   uiSounds = true, uiBlur = true,
   blackBox = true, verbose = false,
@@ -784,7 +784,7 @@ function K.surface(ui, o)
   local b = K.box(ui, base, o.outline or look.outline, o.outline ~= false and (look.width or 1) or 0, o.radius or K.t.small, o.x, o.y, o.w, o.h, o.group)
   local hov = o.hov or mix(base, alpha(S.text, 1), 0.06)
   local c = K.control({ tag = o.tag, b = b, base = base, hov = hov, press = o.press or mix(base, alpha(S.text, 1), 0.1), rect = o.rect or { o.x, o.y, o.w, o.h },
-    ol = o.outline or look.outline, olh = o.olh, lift = o.lift, widgets = {} })
+    ol = o.outline or look.outline, olh = o.olh, lift = o.lift, widgets = {}, tip = o.tip })
   if o.fn and o.hits then
     o.hits[#o.hits + 1] = { rect = c.rect, fn = function(...) c.flash = 0.12; K.sound(o.sound or "ClickSound"); return o.fn(...) end, card = o.card }
   end
@@ -1916,6 +1916,67 @@ function MX.catalogSize()
   for _, c in ipairs(allOf("BaquBuildCatalog")) do eachStruct(safe(function() return c.Entries end), function() n = n + 1 end) end
   return n
 end
+-- unlocks. the game keeps the level each item needs in its progression catalog (BuildableUnlocks),
+-- so the build menu can show locked items the way the game does. items nobody lists are open
+local PROGRESSION = "/Game/DCT/Data/DA_DCT_Progression.DA_DCT_Progression"
+function MX.defPath(d)
+  local n = safe(function() return d:GetFullName() end)
+  if type(n) ~= "string" then return nil end
+  return (n:match("^%S+%s+(.+)$") or n):lower()
+end
+function MX.progress()
+  local gs = gameState()
+  local pc = gs and safe(function() local c = gs.Progression; if valid(c) then return c end end)
+  return pc, gs
+end
+function MX.unlocks()
+  local u = MX.unl
+  if u and os.clock() - u.at < 10 then return u end
+  u = { at = os.clock(), need = {}, titles = {}, n = 0 }
+  MX.unl = u
+  local pc = MX.progress()
+  local cat = pc and safe(function() local c = pc.Catalog; if valid(c) then return c end end)
+  if not cat then cat = safe(function() local c = StaticFindObject(PROGRESSION); if valid(c) then return c end end) end
+  if not cat then return u end
+  local ksl = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
+  safe(function() cat.BuildableUnlocks:ForEach(function(_, e)
+    local it = e:get()
+    local lv = safe(function() return it.Level end)
+    local path = safe(function() return ksl:Conv_SoftObjectReferenceToString(it.Definition):ToString() end)
+      or safe(function() return ksl:Conv_SoftObjectReferenceToString(it.Definition) end)
+    if type(path) == "string" and path ~= "" and type(lv) == "number" and lv > 1 then
+      u.need[path:lower()] = math.floor(lv + 0.5); u.n = u.n + 1
+    end
+  end) end)
+  safe(function() cat.Levels:ForEach(function(i, e)
+    u.titles[i] = textOf(safe(function() return e:get().Title end))
+  end) end)
+  if not MX.unlLogged then
+    MX.unlLogged = true
+    log(string.format("unlocks: %d items need a level, level titles: %s / %s / %s", u.n, tostring(u.titles[1]), tostring(u.titles[2]), tostring(u.titles[3])))
+  end
+  return u
+end
+function MX.level()
+  local pc, gs = MX.progress()
+  local lv = pc and safe(function() return pc.Level end)
+  if type(lv) ~= "number" and gs then lv = safe(function() return gs:GetProgression().Level end) end
+  return type(lv) == "number" and lv or nil
+end
+-- level this item still needs, or nil when the player can build it
+function MX.lockedAt(item)
+  if not item or not item.path then return nil end
+  local need = MX.unlocks().need[item.path]
+  if not need then return nil end
+  local lv = MX.level()
+  if not lv or lv >= need then return nil end
+  return need
+end
+function MX.lockText(need)
+  local t = MX.unlocks().titles[need]
+  return "Requires level " .. need .. ((t and t ~= "") and (" (" .. t .. ")") or "")
+end
+
 function MX.catalog()
   if MX.cat and #MX.cat.items > 0 then
     local now = os.clock()
@@ -1941,7 +2002,7 @@ function MX.catalog()
             local cls = safe(function() local ksl = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary"); return ksl:Conv_SoftClassReferenceToString(d.ActorClass):ToString() end) or ""
             if not (cls:find("StorageRack", 1, true) or cls:find("ServerRack", 1, true)) then goto skipDef end
           end
-          items[#items + 1] = { def = d, name = textOf(safe(function() return d.DisplayName end)) or "Item",
+          items[#items + 1] = { def = d, name = textOf(safe(function() return d.DisplayName end)) or "Item", path = MX.defPath(d),
             cost = safe(function() return d.Cost end) or 0, cat = cat,
             ext = safe(function() local e = d.FootprintExtent; return { X = e.X, Y = e.Y } end) }
           if not cats[cat] then cats[cat] = true; cats[#cats + 1] = cat end
@@ -2904,16 +2965,16 @@ function MX.drawBar()
       { { "seg", "Snap guides", onOff("snapGuides") }, { "seg", "Paste preview", onOff("paste3D", "3D models", "Outline") },
         { "seg", "Bulldozer", onOff("dozeConfirm", "Click twice", "Instant") }, { "seg", "Money box", onOff("moneyBox") } },
       { { "seg", "Pan speed", pick("panSpeed", { "Slow", "Normal", "Fast" }) }, { "seg", "Zoom speed", pick("zoomSpeed", { "Slow", "Normal", "Fast" }) },
-        { "seg", "Crash recorder", onOff("blackBox") }, { "reset" } },
+        { "seg", "Locked items", onOff("showLocked", "Show", "Hide") }, { "seg", "Crash recorder", onOff("blackBox") }, { "reset" } },
     }
-    local colW = { 0, 0, 0, 0 }
+    local colW = { 0, 0, 0, 0, 0 }
     for _, row in ipairs(grid) do
       for c, cell in ipairs(row) do
         local w = cell[1] == "key" and 150 or cell[1] == "reset" and resetW or segW(cell[3])
         colW[c] = math.max(colW[c], w, K.width(cell[2] or "", K.t.caption, true) + 4)
       end
     end
-    local gap = math.max(22, math.floor((cw - colW[1] - colW[2] - colW[3] - colW[4] - 40) / 3))
+    local gap = math.max(22, math.floor((cw - colW[1] - colW[2] - colW[3] - colW[4] - colW[5] - 40) / 4))
     gap = math.min(gap, 48)
     for r, row in ipairs(grid) do
       local gx = cx0
@@ -2924,7 +2985,7 @@ function MX.drawBar()
         else
           K.button(ui, { tag = "bar", group = G, x = gx, y = rowY[r], w = resetW, h = ctl, text = "Reset to defaults", icon = { "Refresh", "Sync" }, kind = K.GHOST,
             tip = "Put every Build Mode+ setting back the way it started", size = K.t.smallT, hits = hits, fn = function()
-              for _, k in ipairs({ "keyMap", "keyBuild", "mapTilt", "moneyBox", "snapGuides", "paste3D", "dozeConfirm", "panSpeed", "zoomSpeed", "blackBox", "mapHideHud" }) do cfg[k] = DEFAULTS[k] end
+              for _, k in ipairs({ "keyMap", "keyBuild", "mapTilt", "moneyBox", "snapGuides", "paste3D", "dozeConfirm", "panSpeed", "zoomSpeed", "blackBox", "mapHideHud", "showLocked" }) do cfg[k] = DEFAULTS[k] end
               changed(); toast("Build Mode+ settings reset", 1)
             end })
         end
@@ -3001,6 +3062,16 @@ function MX.drawBar()
       for _, it in ipairs(cat.items) do
         if (q ~= "" and (it.name:lower():find(q, 1, true) or it.cat:lower():find(q, 1, true))) or (q == "" and MX.inCat(it, cats[MX.buildCat])) then list[#list + 1] = it end
       end
+      -- locked items go after the ones you can build, or away if Settings says so
+      do
+        local open, shut = {}, {}
+        for _, it in ipairs(list) do
+          it.lockedAt = MX.lockedAt(it)
+          if not it.lockedAt then open[#open + 1] = it elseif cfg.showLocked ~= false then shut[#shut + 1] = it end
+        end
+        for _, it in ipairs(shut) do open[#open + 1] = it end
+        list = open
+      end
       local cardW, cardH, gap = 148, H - (top - y) - pad - K.t.keyH - 12, 10
       local arrowW = ctlS
       local per = math.max(1, math.floor((cw - 2 * (arrowW + 8) + gap) / (cardW + gap)))
@@ -3022,11 +3093,17 @@ function MX.drawBar()
       for i = (MX.buildPage - 1) * per + 1, math.min(#list, MX.buildPage * per) do
         local item = list[i]
         local on = MX.placing and MX.placing.item == item
+        local need = item.lockedAt
         local look = K.panelLook(on and K.HIGHLIGHT or K.CARD)
         local lift = {}
         local c = K.surface(ui, { tag = "bar", group = G, x = ix, y = top, w = cardW, h = cardH, kind = on and K.HIGHLIGHT or K.CARD,
           outline = on and (K.FocusOutline or S.accent) or look.outline, radius = K.t.radius, hits = hits,
-          fn = function() MX.searching = false; MX.startPlace(item); map.rebuildTop = true end })
+          tip = need and (MX.lockText(need) .. "  ·  you're level " .. tostring(MX.level())) or nil, sound = need and "ErrorSound" or nil,
+          fn = function()
+            MX.searching = false
+            if need then toast(MX.lockText(need), 2); return end
+            MX.startPlace(item); map.rebuildTop = true
+          end })
         lift[#lift + 1] = c.b
         local tex = K.picture(item.def)
         local nl, nsz = MX.fitLines(item.name, cardW - 16, K.t.smallT)
@@ -3036,15 +3113,23 @@ function MX.drawBar()
         local picH = nameTop - top - 12
         local pic = math.min(picH, cardW - 24)
         if tex then
-          lift[#lift + 1] = K.image(ui, tex, ix + (cardW - pic) / 2, top + 8 + (picH - pic) / 2, pic, pic, G)
+          local img = K.image(ui, tex, ix + (cardW - pic) / 2, top + 8 + (picH - pic) / 2, pic, pic, G)
+          if need then pcall(function() img:SetRenderOpacity(0.35) end) end
+          lift[#lift + 1] = img
         else
           local ic = K.icon(ui, { "Inventory", "Category", "Widgets", "Box" }, 28, S.muted, ix, top + 8, cardW, picH, G)
           if ic then lift[#lift + 1] = ic end
         end
         for li, ln in ipairs(nl) do
-          lift[#lift + 1] = K.text(ui, ln, { size = nsz, weight = "SemiBold", x = ix + 6, y = nameTop + (li - 1) * lh, w = cardW - 12, h = lh, align = 1, group = G })
+          lift[#lift + 1] = K.text(ui, ln, { size = nsz, weight = "SemiBold", color = need and S.sub or nil, x = ix + 6, y = nameTop + (li - 1) * lh, w = cardW - 12, h = lh, align = 1, group = G })
         end
-        lift[#lift + 1] = K.text(ui, MX.priceLabel(item.cost), { size = K.t.smallT, weight = "SemiBold", color = S.money, x = ix + 6, y = top + cardH - 26, w = cardW - 12, h = 20, align = 1, group = G })
+        if need then
+          lift[#lift + 1] = K.text(ui, "Level " .. need, { size = K.t.smallT, weight = "SemiBold", color = S.bad, x = ix + 6, y = top + cardH - 26, w = cardW - 12, h = 20, align = 1, group = G })
+          local _, ct = K.chip(ui, "Locked", ix + 8, top + 8, S.bad, G)
+          if ct then lift[#lift + 1] = ct end
+        else
+          lift[#lift + 1] = K.text(ui, MX.priceLabel(item.cost), { size = K.t.smallT, weight = "SemiBold", color = S.money, x = ix + 6, y = top + cardH - 26, w = cardW - 12, h = 20, align = 1, group = G })
+        end
         do
           local fav = MX.favs and MX.favs[item.name]
           local st = K.text(ui, fav and "★" or "☆", { size = K.t.body + 2, weight = "SemiBold", color = fav and S.warn or alpha(S.text, 0.35), x = ix + cardW - 30, y = top + 4, w = 26, h = 24, align = 1, group = G })
@@ -5136,7 +5221,10 @@ function MX.sfPlace()
     end
     if place then break end
   end
-  if (place ~= nil) ~= (MX.sfP ~= nil) then log("second floor: " .. (place and ("found at z " .. place.z) or "none"), "floors") end
+  if (place ~= nil) ~= (MX.sfP ~= nil) then
+    log("second floor: " .. (place and ("found at z " .. place.z) or "none"), "floors")
+    map.rebuildTop = true -- show or drop the Ground / Upper switch
+  end
   MX.sfP = place
   if not place then MX.floor = 1 end
   return place
@@ -5174,36 +5262,74 @@ end
 function MX.cutaway(on)
   local hidden = MX.cutHidden or {}
   if not on then
+    -- keep the actor itself: the build lists skip hidden actors, so looking it up by key finds nothing.
+    -- MX.alive asks the engine, which also says no for an actor that got sold or destroyed meanwhile
     for _, e in ipairs(hidden) do
-      local a = e.key and MX.live(e.key) or e.a
-      if a ~= nil and valid(a) then pcall(function() a:SetActorHiddenInGame(false) end) end
+      local a = e.a
+      if not MX.alive(a) then a = e.key and MX.live(e.key) or nil end
+      if a ~= nil and MX.alive(a) then pcall(function() a:SetActorHiddenInGame(false) end) end
     end
     MX.cutHidden = nil
     return
   end
   if MX.cutHidden then MX.cutaway(false) end
   local p = MX.sfPlace(); if not p then return end
-  local list = {}
-  for _, t in ipairs(safe(function() return FindAllOf("TargetPoint") end) or {}) do
-    if valid(t) and (safe(function() return t:ActorHasTag(FName("DCTModFloor")) end) == true or safe(function() return t:ActorHasTag(FName("DCTModShield")) end) == true) then
-      pcall(function() t:SetActorHiddenInGame(true) end); list[#list + 1] = { a = t }
+  MX.placedAt = nil -- the cached list was made while those were hidden, so it leaves them out
+  local list = MX.upstairs(p)
+  local done = {}
+  for _, e in ipairs(list) do
+    if e.vis then
+      pcall(function() e.a:SetActorHiddenInGame(true) end)
+      done[#done + 1] = e
     end
   end
-  for _, q in ipairs(MX.placedList()) do
-    local z = safe(function() return q.a:K2_GetActorLocation().Z end)
-    if type(z) == "number" and z >= p.z + MX.SF_HEIGHT - 60 then
-      pcall(function() q.a:SetActorHiddenInGame(true) end); list[#list + 1] = { key = okey(q.a) }
-    end
-  end
-  for _, cls in ipairs({ "DCTServerRack", "DCTUtilityActor" }) do
-    for _, o in ipairs(allOf(cls)) do
-      local z = safe(function() return o:K2_GetActorLocation().Z end)
-      if type(z) == "number" and z >= p.z + MX.SF_HEIGHT - 60 then pcall(function() o:SetActorHiddenInGame(true) end); list[#list + 1] = { key = okey(o) } end
-    end
-  end
+  list = done
   MX.cutHidden = list
   log("second floor: hid " .. #list .. " things for the ground-floor view", "floors")
 end
+-- the upper floor itself (Second Floor's tagged points) and everything standing on it.
+-- shown = how many of those are visible right now
+function MX.upstairs(p)
+  local list, shown = {}, 0
+  local function add(a, key)
+    local vis = safe(function() return a.bHidden end) ~= true
+    list[#list + 1] = { a = a, key = key, vis = vis }
+    if vis then shown = shown + 1 end
+  end
+  for _, t in ipairs(safe(function() return FindAllOf("TargetPoint") end) or {}) do
+    if valid(t) and (safe(function() return t:ActorHasTag(FName("DCTModFloor")) end) == true or safe(function() return t:ActorHasTag(FName("DCTModShield")) end) == true) then add(t) end
+  end
+  local top = p.z + MX.SF_HEIGHT - 60
+  local seen = {}
+  for _, q in ipairs(MX.placedList()) do
+    local z = safe(function() return q.a:K2_GetActorLocation().Z end)
+    if type(z) == "number" and z >= top then local k = okey(q.a); seen[k] = true; add(q.a, k) end
+  end
+  for _, cls in ipairs({ "DCTServerRack", "DCTUtilityActor" }) do
+    for _, o in ipairs(allOf(cls)) do
+      local k = okey(o)
+      if not seen[k] then
+        local z = safe(function() return o:K2_GetActorLocation().Z end)
+        if type(z) == "number" and z >= top then seen[k] = true; add(o, k) end
+      end
+    end
+  end
+  return list, shown
+end
+-- Second Floor can load, or build its floor again, after the map is already open. on the ground floor,
+-- check now and then that nothing from upstairs has popped back into view
+MX.everyFrame("upper floor watch", function()
+  if not map.open or (MX.floor or 1) ~= 1 then return end
+  local now = os.clock()
+  if MX.sfWatchAt and now - MX.sfWatchAt < 1.5 then return end
+  MX.sfWatchAt = now
+  local p = MX.sfPlace(); if not p then return end
+  local _, shown = MX.upstairs(p)
+  if shown > 0 then
+    log("second floor: " .. shown .. " upstairs things showed up in the ground view, hiding them", "floors")
+    pcall(MX.cutaway, true)
+  end
+end)
 function MX.setFloor(n)
   if not MX.sfPlace() then MX.floor = 1; return end
   if n == MX.floor then return end
