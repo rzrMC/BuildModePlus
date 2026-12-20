@@ -7,7 +7,7 @@
   works with DCT Second Floor if it's installed.
 ]]
 local MOD_NAME, TITLE = "BuildModePlus", "Build Mode+"
-local VERSION = "1.5.0"
+local VERSION = "1.5.1"
 -- the DCT ModKit (what the ModRack launcher installs) runs us from DCTMods\BuildModePlus and hands us a DCT table.
 -- without it we're a plain UE4SS mod in ue4ss\Mods\BuildModePlus. the game's working folder is Win64 either way
 local KIT = type(DCT) == "table" and type(DCT.mod) == "table" and DCT or nil
@@ -79,7 +79,10 @@ pcall(function()
   MX.file("session.log", "w", "")
   local e = io.open(OUT .. "errors.log", "r")
   if e then local t = e:read("a"); e:close(); if t and #t > 120000 then MX.file("errors.log", "w", t:sub(-60000)) end end
-  MX.file("README.txt", "w", TITLE .. " logs.\nsession.log: this session.  session_prev.log: the one before.  errors.log: all warnings and errors.\nlast_action.txt: the last thing the mod asked the game to do (look here after a crash).\nsignatures.txt: game functions the mod uses.\n")
+  MX.file("README.txt", "w",
+      TITLE .. " logs.\nsession.log: this session.  session_prev.log: the one before.  errors.log: all warnings and errors.\n"
+      .. "last_action.txt: the last thing the mod asked the game to do (look here after a crash).\n"
+      .. "signatures.txt: game functions the mod uses.\n")
 end)
 function MX.logAt(lv, s, cat)
   local L = MX.L
@@ -268,7 +271,8 @@ end
 -- racks can only be switched from up close, so fake the reach for one call
 function MX.farReach(fn)
   local saved = {}
-  for _, e in ipairs({ { "/Script/AITycoon.Default__DCTBuildActionSettings", "LookReach" }, { "/Script/AITycoon.Default__DCTBreakdownSettings", "ServiceReach" } }) do
+  for _, e in ipairs({ { "/Script/AITycoon.Default__DCTBuildActionSettings", "LookReach" },
+      { "/Script/AITycoon.Default__DCTBreakdownSettings", "ServiceReach" } }) do
     local o = safe(function() return StaticFindObject(e[1]) end)
     if valid(o) then
       local v = safe(function() return o[e[2]] end)
@@ -556,7 +560,8 @@ function K.buttonLook(kind)
     return b
   end
   if kind == K.PRIMARY then
-    return { fill = alpha(S.accent, 0.95), hov = mix(alpha(S.accent, 1), S.text, 0.12), press = mix(alpha(S.accent, 1), { R = 0, G = 0, B = 0, A = 1 }, 0.15), text = K.TextOnBright or S.text }
+    return { fill = alpha(S.accent, 0.95), hov = mix(alpha(S.accent, 1), S.text, 0.12),
+        press = mix(alpha(S.accent, 1), { R = 0, G = 0, B = 0, A = 1 }, 0.15), text = K.TextOnBright or S.text }
   elseif kind == K.DANGER then
     return { fill = alpha(S.bad, 0.9), hov = alpha(S.bad, 1), press = mix(alpha(S.bad, 1), { R = 0, G = 0, B = 0, A = 1 }, 0.2), text = S.text }
   elseif kind == K.SUCCESSB then
@@ -564,7 +569,8 @@ function K.buttonLook(kind)
   elseif kind == K.GHOST then
     return { fill = alpha(S.text, 0), hov = alpha(S.text, 0.08), press = alpha(S.text, 0.14), text = S.sub }
   end
-  return { fill = alpha(S.text, 0.07), hov = alpha(S.text, 0.13), press = alpha(S.text, 0.18), ol = alpha(S.text, 0.06), olh = alpha(S.text, 0.14), text = S.text }
+  return { fill = alpha(S.text, 0.07), hov = alpha(S.text, 0.13), press = alpha(S.text, 0.18), ol = alpha(S.text, 0.06), olh = alpha(S.text, 0.14),
+      text = S.text }
 end
 
 -- fonts: the game's composite font has named faces ("Regular", "SemiBold", ...)
@@ -645,7 +651,10 @@ function K.width(str, size, caps)
     if K.measureMiss > 5 then K.measureFailed = true; log("ui kit: text measuring unavailable, estimating widths") end
     return K.estimate(str, size, caps)
   end
-  if not K.measureLogged then K.measureLogged = true; log(string.format("ui kit: measured \"%s\" at %d = %.1f (estimate %.1f)", str, size, w, K.estimate(str, size, caps))) end
+  if not K.measureLogged then
+    K.measureLogged = true
+    log(string.format("ui kit: measured \"%s\" at %d = %.1f (estimate %.1f)", str, size, w, K.estimate(str, size, caps)))
+  end
   w = w + 2
   K.wcache[key] = w
   return w
@@ -758,7 +767,8 @@ function K.button(ui, o)
   if o.align == 0 then cx = o.x + (o.pad or 12) else cx = o.x + (o.w - total) / 2 end
   local it, tt
   if glyph then
-    it = K.text(ui, glyph, { icon = true, size = math.floor(size * 1.25), color = tcol, x = cx, y = o.y, w = iw + 4, h = o.h, group = o.group, noShadow = true })
+    it = K.text(ui, glyph, { icon = true, size = math.floor(size * 1.25), color = tcol, x = cx, y = o.y, w = iw + 4, h = o.h, group = o.group,
+        noShadow = true })
   end
   if tw > 0 then
     tt = K.text(ui, o.text, { size = size, color = tcol, weight = o.weight or "SemiBold", x = cx + iw + gap, y = o.y, w = tw + 24, h = o.h, group = o.group })
@@ -783,7 +793,8 @@ function K.surface(ui, o)
   local base = o.fill or look.fill
   local b = K.box(ui, base, o.outline or look.outline, o.outline ~= false and (look.width or 1) or 0, o.radius or K.t.small, o.x, o.y, o.w, o.h, o.group)
   local hov = o.hov or mix(base, alpha(S.text, 1), 0.06)
-  local c = K.control({ tag = o.tag, b = b, base = base, hov = hov, press = o.press or mix(base, alpha(S.text, 1), 0.1), rect = o.rect or { o.x, o.y, o.w, o.h },
+  local c = K.control({ tag = o.tag, b = b, base = base, hov = hov, press = o.press or mix(base, alpha(S.text, 1), 0.1), rect = o.rect
+      or { o.x, o.y, o.w, o.h },
     ol = o.outline or look.outline, olh = o.olh, lift = o.lift, widgets = {}, tip = o.tip })
   if o.fn and o.hits then
     o.hits[#o.hits + 1] = { rect = c.rect, fn = function(...) c.flash = 0.12; K.sound(o.sound or "ClickSound"); return o.fn(...) end, card = o.card }
@@ -806,7 +817,8 @@ function K.hintsWidth(list, size)
   size = size or K.t.smallT
   local w = 0
   for i, h in ipairs(list) do
-    for _, k in ipairs(type(h[1]) == "table" and h[1] or { h[1] }) do w = w + math.max(K.t.keyH, K.width(k, math.max(9, math.floor(K.t.keyH * 0.5))) + 12) + 3 end
+    for _, k in ipairs(type(h[1]) == "table" and h[1] or { h[1] }) do w = w + math.max(K.t.keyH,
+        K.width(k, math.max(9, math.floor(K.t.keyH * 0.5))) + 12) + 3 end
     w = w + 4 + K.width(h[2], size) + (i < #list and 16 or 0)
   end
   return w
@@ -871,7 +883,8 @@ end
 -- forget every control/animation from the last map session. the game frees those widgets
 -- along with the map layer and touching them afterwards crashes
 function K.dropMap()
-  local function menuOnly(list) local keep = {}; for _, c in ipairs(list or {}) do if c.tag == "menu" or c.tag == "rows" then keep[#keep + 1] = c end end; return keep end
+  local function menuOnly(list) local keep = {}; for _, c in ipairs(list or {}) do if c.tag == "menu" or c.tag == "rows" then keep[#keep + 1] = c end end;
+      return keep end
   K.ctl = menuOnly(K.ctl)
   K.anims = menuOnly(K.anims)
   K.toggles = menuOnly(K.toggles)
@@ -1015,7 +1028,10 @@ function K.picture(def)
   K.setup()
   K.picCache = K.picCache or {}
   local key = okey(def) or "?"
-  if K.picCache[key] ~= nil then return K.picCache[key] or nil end
+  local hit = K.picCache[key]
+  -- a texture can go away under us (ModKit 0.8.5+ resets its world state when a save loads), look it up again then
+  if hit == false then return nil end
+  if hit ~= nil and valid(hit) then return hit end
   local tex = nil
   if K.images and next(K.images) then
     local cands = {}
@@ -1153,7 +1169,8 @@ local function pickAt(mx, my)
         if d < bestD then best, bestD = it, d end
         if MX.pickDebug and (not MX.pdBest or d < MX.pdBest[1]) then
           local b = it.box
-          MX.pdBest = { d, (it.name or "?") .. (b and string.format(" box o=%.0f,%.0f,%.0f e=%.0f,%.0f,%.0f pos=%.0f,%.0f,%.0f", b.o.X, b.o.Y, b.o.Z, b.e.X, b.e.Y, b.e.Z, it.x, it.y, it.z) or " nobox"), x, y }
+          MX.pdBest = { d, (it.name or "?") .. (b and string.format(" box o=%.0f,%.0f,%.0f e=%.0f,%.0f,%.0f pos=%.0f,%.0f,%.0f", b.o.X, b.o.Y, b.o.Z, b.e.X,
+              b.e.Y, b.e.Z, it.x, it.y, it.z) or " nobox"), x, y }
         end
       end
     end
@@ -1177,7 +1194,6 @@ local function itemName(it)
   return textOf(safe(function() return a.CustomName end)) or textOf(call(a, "GetDeviceName"))
     or ((UTIL_KIND[safe(function() return a.Kind end) or -1] or "Machine") .. " machine")
 end
--- health of a machine on the map: "ok", "warn" or "bad", with the reason in words
 -- the service job a repair part of a machine is waiting for, in words
 local function jobOf(part)
   if part == nil or not valid(part) then return nil end
@@ -1206,7 +1222,8 @@ function MX.isCoolant(a)
   return n:find("Coolant", 1, true) ~= nil or n:find("Cryo", 1, true) ~= nil or n:find("BufferTank", 1, true) ~= nil
     or n:find("Immersion", 1, true) ~= nil or n:find("CDU", 1, true) ~= nil
 end
-function MX.health(it)
+-- health of a machine straight from the game: "ok", "warn", "bad" or "off", with the reason in words
+function MX.healthNow(it)
   if it.kind == "other" then return "ok", "" end
   local a = it.a
   if it.kind == "rack" then
@@ -1929,7 +1946,9 @@ function MX.hideCeilings(on)
         if b and type(b.z) == "number" and type(b.ez) == "number" and type(b.ex) == "number" and type(b.ey) == "number"
           and b.z - b.ez > map.floorZ + 330 and b.ex > 150 and b.ey > 150 and b.ez < 120 then
           slab = true
-          if seen < 8 then log("map: ceiling piece " .. mn .. " at " .. math.floor(b.z - map.floorZ) .. " size " .. math.floor(b.ex * 2) .. "x" .. math.floor(b.ey * 2)) end
+          if seen < 8 then
+            log("map: ceiling piece " .. mn .. " at " .. math.floor(b.z - map.floorZ) .. " size " .. math.floor(b.ex * 2) .. "x" .. math.floor(b.ey * 2))
+          end
         end
       end
       if slab or n:find("ceil") or n:find("roof") or mn:find("ceil") or mn:find("roof") then
@@ -2071,7 +2090,8 @@ function MX.catalog()
           -- other shelves, which a top-down map can't place. racks in there (other mods put theirs there, like the
           -- Fiber Cabinet) stand on the floor like any rack, so those stay
           if cat:lower():find("cable management", 1, true) then
-            local cls = safe(function() local ksl = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary"); return ksl:Conv_SoftClassReferenceToString(d.ActorClass):ToString() end) or ""
+            local cls = safe(function() local ksl = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary");
+                return ksl:Conv_SoftClassReferenceToString(d.ActorClass):ToString() end) or ""
             if not (cls:find("StorageRack", 1, true) or cls:find("ServerRack", 1, true)) then goto skipDef end
           end
           items[#items + 1] = { def = d, name = textOf(safe(function() return d.DisplayName end)) or "Item", path = MX.defPath(d),
@@ -2761,7 +2781,8 @@ function MX.placeGhost(mx, my)
 end
 -- place one thing; tries the game's grid alignments, then free placement. returns ok, reason
 MX.blocked = {}
-function MX.spotKey(def, x, y, yaw) return string.format("%s|%d|%d|%d", okey(def) or "?", math.floor(x / 5), math.floor(y / 5), math.floor((yaw or 0) % 360)) end
+function MX.spotKey(def, x, y, yaw) return string.format("%s|%d|%d|%d", okey(def) or "?", math.floor(x / 5), math.floor(y / 5),
+    math.floor((yaw or 0) % 360)) end
 function MX.placeAt(def, x, y, yaw, item)
   local b = MX.builder()
   if not valid(b) then return false, "no build tools" end
@@ -2886,10 +2907,12 @@ function MX.drawBar()
     if mh >= 34 and cfg.moneyBox ~= false then
       local ins = K.panelLook(K.INSET)
       K.box(ui, ins.fill, ins.outline, 1, K.t.small + 1, x + pad, my0, tileW, mh, G)
-      K.text(ui, "Money", { size = K.t.caption, weight = "SemiBold", color = S.muted, caps = true, x = x + pad + 12, y = my0 + 5, w = tileW - 20, h = 14, group = G })
+      K.text(ui, "Money", { size = K.t.caption, weight = "SemiBold", color = S.muted, caps = true, x = x + pad + 12, y = my0 + 5, w = tileW - 20, h = 14,
+          group = G })
       local txt = MX.moneyLabel(MX.money())
       MX.moneyShown = txt
-      MX.moneyW = K.text(ui, txt, { size = K.t.body + 1, weight = "SemiBold", color = S.money, x = x + pad + 12, y = my0 + mh - 30, w = tileW - 20, h = 26, group = G })
+      MX.moneyW = K.text(ui, txt, { size = K.t.body + 1, weight = "SemiBold", color = S.money, x = x + pad + 12, y = my0 + mh - 30, w = tileW - 20, h = 26,
+          group = G })
     else
       MX.moneyW = nil
     end
@@ -2899,11 +2922,13 @@ function MX.drawBar()
   local cw = x + W - pad - cx0
   -- X button
   local closeS = 30
-  K.button(ui, { tag = "bar", group = G, tip = "Close the map  ·  Esc", x = x + W - pad - closeS + 6, y = y + pad - 10, w = closeS, h = closeS, kind = K.GHOST, radius = 8,
+  K.button(ui, { tag = "bar", group = G, tip = "Close the map  ·  Esc", x = x + W - pad - closeS + 6, y = y + pad - 10, w = closeS, h = closeS,
+      kind = K.GHOST, radius = 8,
     icon = { "Close", "X", "Cross" }, text = (MX.glyph and MX.glyph("Close", "X", "Cross")) and "" or "×", size = K.t.body,
     hits = hits, sound = "MenuCloseSound", fn = function() map.closeReq = true end })
 
-  local function caption(t, sx, sy) K.text(ui, t, { size = K.t.caption, weight = "SemiBold", color = S.muted, caps = true, x = sx + 2, y = sy, w = 300, h = 14, group = G }) end
+  local function caption(t, sx, sy) K.text(ui, t, { size = K.t.caption, weight = "SemiBold", color = S.muted, caps = true, x = sx + 2, y = sy, w = 300,
+      h = 14, group = G }) end
   -- segmented control: joined buttons inside an inset track
   local function seg(items, sx, sy, h, size)
     size = size or K.t.smallT
@@ -2956,14 +2981,19 @@ function MX.drawBar()
     local cx = sx2 + 20
     caption("Labels and health", cx, y + pad - 2)
     local lw = seg({
-      { tip = "Show machine names", text = "Names", on = cfg.mapNames, icon = { "Label", "Tag", "Text" }, fn = function() cfg.mapNames = not cfg.mapNames; saveConfig(); map.rebuildTop = true; map.layoutDirty = true end },
-      { tip = "Colour machines by how they're doing", text = "Health", on = cfg.mapHealth, icon = { "Favorite", "Heart", "Shield" }, fn = function() cfg.mapHealth = not cfg.mapHealth; saveConfig(); map.rebuildTop = true; map.sig = "" end },
-      { tip = "Mark machines that have a problem", text = "Problems", on = cfg.mapProblems, icon = { "Warning", "Error", "Alert" }, fn = function() cfg.mapProblems = not cfg.mapProblems; saveConfig(); map.rebuildTop = true; map.sig = "" end },
+      { tip = "Show machine names", text = "Names", on = cfg.mapNames, icon = { "Label", "Tag", "Text" }, fn = function() cfg.mapNames = not cfg.mapNames;
+          saveConfig(); map.rebuildTop = true; map.layoutDirty = true end },
+      { tip = "Colour machines by how they're doing", text = "Health", on = cfg.mapHealth, icon = { "Favorite", "Heart", "Shield" },
+          fn = function() cfg.mapHealth = not cfg.mapHealth; saveConfig(); map.rebuildTop = true; map.sig = "" end },
+      { tip = "Mark machines that have a problem", text = "Problems", on = cfg.mapProblems, icon = { "Warning", "Error", "Alert" },
+          fn = function() cfg.mapProblems = not cfg.mapProblems; saveConfig(); map.rebuildTop = true; map.sig = "" end },
     }, cx, cy1, ctl)
     do
       local ox = cx + lw + 28
       caption("Overlay", ox, y + pad - 2)
-      local function ovb(n, label) return { tip = ({ [0] = "No overlay", "Power load on each machine", "Cooling load on each machine", "What each rack earns", "Liquid cooling: coolant plants, manifolds and the racks they feed" })[n], text = label, on = (cfg.mapOverlay or 0) == n, fn = function()
+      local function ovb(n, label) return { tip = ({ [0] = "No overlay", "Power load on each machine", "Cooling load on each machine",
+          "What each rack earns", "Liquid cooling: coolant plants, manifolds and the racks they feed" })[n], text = label, on = (cfg.mapOverlay or 0) == n,
+              fn = function()
         cfg.mapOverlay = ((cfg.mapOverlay or 0) == n and n ~= 0) and 0 or n; saveConfig(); map.rebuildTop = true; map.layoutDirty = true
         for _, mk in ipairs(map.markers or {}) do mk.color = nil end
         for _, it in ipairs(map.items or {}) do it._ov = nil end
@@ -2994,12 +3024,14 @@ function MX.drawBar()
       { tip = "Tilted view  ·  T", text = "Angled", on = map.cam.pitch >= -80, fn = function() map.cam.pitch = -55; map.rebuildTop = true end },
     }, cx0, cy2, ctl) + 8
     local bw = K.width("Back to me", K.t.smallT) + 48
-    K.button(ui, { tag = "bar", group = G, x = cx, y = cy2, w = bw, h = ctl, text = "Back to me", icon = { "MyLocation", "Person", "Home", "Target" }, tip = "Centre on your character  ·  Space",
+    K.button(ui, { tag = "bar", group = G, x = cx, y = cy2, w = bw, h = ctl, text = "Back to me", icon = { "MyLocation", "Person", "Home", "Target" },
+        tip = "Centre on your character  ·  Space",
       kind = K.SECONDARY, size = K.t.smallT, hits = hits, fn = function() MX.home() end })
     cx = cx + bw + 28
     caption("Time", cx, cy2 - 18)
     local paused = isPaused()
-    local tl = { { tip = "Pause the game", text = paused and "Paused" or "Pause", icon = { "Pause", "PauseCircle" }, on = paused, fn = function() setPaused(not isPaused()); later(300, function() map.rebuildTop = true end) end } }
+    local tl = { { tip = "Pause the game", text = paused and "Paused" or "Pause", icon = { "Pause", "PauseCircle" }, on = paused,
+        fn = function() setPaused(not isPaused()); later(300, function() map.rebuildTop = true end) end } }
     for _, sp in ipairs({ 1, 2, 3, 5 }) do
       tl[#tl + 1] = { tip = "Run the game at " .. sp .. "× speed", text = sp .. "×", w = 44, on = (not paused) and SPEEDS[speedIdx] == sp, fn = function()
         if isPaused() then setPaused(false) end
@@ -3028,7 +3060,8 @@ function MX.drawBar()
         onClear = function() MX.find = ""; MX.findIdx = 0; MX.searching = false; map.rebuildTop = true end })
       end
       local pw = math.ceil(K.width("Next problem", K.t.smallT) + K.t.smallT * 1.35 + 36)
-      K.button(ui, { tag = "bar", group = G, x = fx + fw + 10, y = cy2, w = pw, h = ctl, text = "Next problem", icon = { "Warning", "Error", "Alert" }, tip = "Jump to the next machine with a problem",
+      K.button(ui, { tag = "bar", group = G, x = fx + fw + 10, y = cy2, w = pw, h = ctl, text = "Next problem", icon = { "Warning", "Error", "Alert" },
+          tip = "Jump to the next machine with a problem",
         kind = K.SECONDARY, size = K.t.smallT, hits = hits, fn = function() MX.nextProblem() end })
       -- fallback for narrow screens: second row, only if it really fits
       local fx2 = fx + fw + 10 + pw + 26
@@ -3038,13 +3071,16 @@ function MX.drawBar()
           { text = "Upper", tip = "Upper floor  ·  Page Up", on = MX.floor == 2, fn = function() MX.setFloor(2) end } }, fx2, cy2, ctl)
       end
     end
-    if MX.moving then hintRow({ { "LMB", "Put it here" }, { "R", "Turn" }, { "RMB", "Cancel" }, { "Esc", "Cancel" } }) elseif MX.renaming then hintRow({ { "Type", "New name" }, { "Shift", "Capitals" }, { "Enter", "Save" }, { "Esc", "Cancel" } })
+    if MX.moving then hintRow({ { "LMB", "Put it here" }, { "R", "Turn" }, { "RMB", "Cancel" },
+        { "Esc", "Cancel" } }) elseif MX.renaming then hintRow({ { "Type", "New name" }, { "Shift", "Capitals" }, { "Enter", "Save" }, { "Esc", "Cancel" } })
     elseif MX.searching then hintRow({ { "Type", "Find" }, { "Enter", "Next match" }, { "Backspace", "Delete" }, { "Esc", "Stop typing" } })
     elseif (cfg.mapOverlay or 0) == 4 then
       -- the coolant overlay explains itself
-      hintRow({ { "LMB", "Select" }, { "WASD", "Move" }, { "Lines", "What feeds what" }, { "Green", "Coolant OK" }, { "Red", "Coolant problem" }, { "Grey", "Air cooled" }, { "Esc", "Close" } })
+      hintRow({ { "LMB", "Select" }, { "WASD", "Move" }, { "Lines", "What feeds what" }, { "Green", "Coolant OK" }, { "Red", "Coolant problem" },
+          { "Grey", "Air cooled" }, { "Esc", "Close" } })
     else
-    hintRow({ { "LMB", "Select" }, { "RMB", "Turn" }, { "Wheel", "Zoom" }, { "WASD", "Move" }, { MX.KEYCHOICES[cfg.keyBuild or 3], "Build" }, { "Esc", "Close" } })
+    hintRow({ { "LMB", "Select" }, { "RMB", "Turn" }, { "Wheel", "Zoom" }, { "WASD", "Move" }, { MX.KEYCHOICES[cfg.keyBuild or 3], "Build" },
+        { "Esc", "Close" } })
     end
   elseif MX.mode == "settings" then
     local rowY = { y + pad + 16, y + pad + 16 + ctl + 26, y + pad + 16 + 2 * (ctl + 26) }
@@ -3114,9 +3150,11 @@ function MX.drawBar()
         if cell[1] == "key" then keyButton(r, cell[2], cell[3], cell[4])
         elseif cell[1] == "seg" then group(r, cell[2], cell[3])
         else
-          K.button(ui, { tag = "bar", group = G, x = gx, y = rowY[r], w = resetW, h = ctl, text = "Reset to defaults", icon = { "Refresh", "Sync" }, kind = K.GHOST,
+          K.button(ui, { tag = "bar", group = G, x = gx, y = rowY[r], w = resetW, h = ctl, text = "Reset to defaults", icon = { "Refresh", "Sync" },
+              kind = K.GHOST,
             tip = "Put every Build Mode+ setting back the way it started", size = K.t.smallT, hits = hits, fn = function()
-              for _, k in ipairs({ "keyMap", "keyBuild", "mapTilt", "moneyBox", "snapGuides", "paste3D", "dozeConfirm", "panSpeed", "zoomSpeed", "blackBox", "mapHideHud", "showLocked" }) do cfg[k] = DEFAULTS[k] end
+              for _, k in ipairs({ "keyMap", "keyBuild", "mapTilt", "moneyBox", "snapGuides", "paste3D", "dozeConfirm", "panSpeed", "zoomSpeed", "blackBox",
+                  "mapHideHud", "showLocked" }) do cfg[k] = DEFAULTS[k] end
               changed(); toast("Build Mode+ settings reset", 1)
             end })
         end
@@ -3148,7 +3186,8 @@ function MX.drawBar()
     MX.buildCat = clamp(MX.buildCat or 1, 1, #cats)
     MX.buildCatName = cats[MX.buildCat]
     local dzW = math.floor(K.width("Bulldozer", K.t.smallT) + K.t.smallT * 1.35 + 28)
-    K.button(ui, { tag = "bar", group = G, x = sx + sw + 12, y = sy, w = dzW, h = sh, text = "Bulldozer", icon = { "Bulldozer", "Demolition", "Construction", "Delete" }, tip = "Sell machines for their full price  ·  X",
+    K.button(ui, { tag = "bar", group = G, x = sx + sw + 12, y = sy, w = dzW, h = sh, text = "Bulldozer",
+        icon = { "Bulldozer", "Demolition", "Construction", "Delete" }, tip = "Sell machines for their full price  ·  X",
       kind = K.SECONDARY, selected = MX.dozer, selKind = K.DANGER, size = K.t.smallT, hits = hits,
       fn = function()
         MX.setBuildTool("doze")
@@ -3159,18 +3198,22 @@ function MX.drawBar()
     local hx = sx + sw + 12 + dzW + 8
     K.button(ui, { tag = "bar", group = G, x = hx, y = sy, w = uw, h = sh, text = "Undo", icon = { "Undo", "undo" }, kind = K.SECONDARY,
       size = K.t.smallT, disabled = #MX.undo == 0, hits = hits, fn = function() MX.doUndo() end })
-    K.button(ui, { tag = "bar", group = G, x = hx + uw + 6, y = sy, w = rw, h = sh, text = "Redo", icon = { "redo", "Redo", "arrow_forward" }, kind = K.SECONDARY, tip = "Redo  ·  Ctrl+Y",
+    K.button(ui, { tag = "bar", group = G, x = hx + uw + 6, y = sy, w = rw, h = sh, text = "Redo", icon = { "redo", "Redo", "arrow_forward" },
+        kind = K.SECONDARY, tip = "Redo  ·  Ctrl+Y",
       size = K.t.smallT, disabled = #MX.redo == 0, hits = hits, fn = function() MX.doRedo() end })
     MX.undoRect = { hx, sy, uw, sh }
     do
       local px = hx + uw + 6 + rw + 14
       local selW = math.ceil(K.width("Select", K.t.smallT) + K.t.smallT * 1.35 + 30)
-      K.button(ui, { tag = "bar", group = G, x = px, y = sy, w = selW, h = sh, text = "Select", icon = { "ads_click", "select_all", "highlight_alt", "Mouse" }, tip = "Click or drag a box to copy machines  ·  V",
+      K.button(ui, { tag = "bar", group = G, x = px, y = sy, w = selW, h = sh, text = "Select",
+          icon = { "ads_click", "select_all", "highlight_alt", "Mouse" }, tip = "Click or drag a box to copy machines  ·  V",
         kind = K.SECONDARY, selected = MX.tool == "select", size = K.t.smallT, hits = hits, fn = function() MX.setBuildTool("select") end })
       local pt = MX.clip and ("Paste " .. #MX.clip.list) or "Paste"
       local pw = math.ceil(K.width(pt, K.t.smallT) + K.t.smallT * 1.35 + 30)
-      K.button(ui, { tag = "bar", group = G, x = px + selW + 6, y = sy, w = pw, h = sh, text = pt, icon = { "content_paste", "assignment", "Assignment" }, tip = MX.clip and "Place copies of what you copied  ·  Ctrl+V" or "Copy something first with Select (V) or Ctrl+C",
-        kind = K.SECONDARY, selected = MX.tool == "paste", disabled = not MX.clip, size = K.t.smallT, hits = hits, fn = function() MX.setBuildTool("paste") end })
+      K.button(ui, { tag = "bar", group = G, x = px + selW + 6, y = sy, w = pw, h = sh, text = pt, icon = { "content_paste", "assignment", "Assignment" },
+          tip = MX.clip and "Place copies of what you copied  ·  Ctrl+V" or "Copy something first with Select (V) or Ctrl+C",
+        kind = K.SECONDARY, selected = MX.tool == "paste", disabled = not MX.clip, size = K.t.smallT, hits = hits,
+            fn = function() MX.setBuildTool("paste") end })
       if MX.sfPlace() then
         local fx2 = px + selW + 6 + pw + 20
         seg({ { text = "Ground", tip = "Ground floor  ·  Page Down", on = (MX.floor or 1) == 1, fn = function() MX.setFloor(1) end },
@@ -3183,7 +3226,8 @@ function MX.drawBar()
       local cx, cy = cx0c + L.x, cy0c + (L.row - 1) * (ctlS + 4)
       K.button(ui, { tag = "bar", group = G, x = cx, y = cy, w = L.w, h = ctlS, text = c, kind = K.TAB, selected = i == MX.buildCat and MX.search == "",
         icon = MX.catIcon and MX.catIcon(c) or nil, size = K.t.smallT, hits = hits, sound = "TabSound",
-        fn = function() MX.buildCat = i; MX.buildCatName = c; MX.buildPage = 1; MX.search = ""; MX.searching = false; MX.tool = nil; map.rebuildTop = true end })
+        fn = function() MX.buildCat = i; MX.buildCatName = c; MX.buildPage = 1; MX.search = ""; MX.searching = false; MX.tool = nil;
+            map.rebuildTop = true end })
     end
     local top = math.max(sy + sh, cy0c + catRows * (ctlS + 4) - 4) + 14
     K.divider(ui, cx0, top - 7, cw, G)
@@ -3191,7 +3235,8 @@ function MX.drawBar()
       local list = {}
       local q = MX.search:lower()
       for _, it in ipairs(cat.items) do
-        if (q ~= "" and (it.name:lower():find(q, 1, true) or it.cat:lower():find(q, 1, true))) or (q == "" and MX.inCat(it, cats[MX.buildCat])) then list[#list + 1] = it end
+        if (q ~= "" and (it.name:lower():find(q, 1, true) or it.cat:lower():find(q, 1, true)))
+            or (q == "" and MX.inCat(it, cats[MX.buildCat])) then list[#list + 1] = it end
       end
       -- locked items go after the ones you can build, or away if Settings says so
       do
@@ -3252,18 +3297,22 @@ function MX.drawBar()
           if ic then lift[#lift + 1] = ic end
         end
         for li, ln in ipairs(nl) do
-          lift[#lift + 1] = K.text(ui, ln, { size = nsz, weight = "SemiBold", color = need and S.sub or nil, x = ix + 6, y = nameTop + (li - 1) * lh, w = cardW - 12, h = lh, align = 1, group = G })
+          lift[#lift + 1] = K.text(ui, ln, { size = nsz, weight = "SemiBold", color = need and S.sub or nil, x = ix + 6, y = nameTop + (li - 1) * lh,
+              w = cardW - 12, h = lh, align = 1, group = G })
         end
         if need then
-          lift[#lift + 1] = K.text(ui, "Level " .. need, { size = K.t.smallT, weight = "SemiBold", color = S.bad, x = ix + 6, y = top + cardH - 26, w = cardW - 12, h = 20, align = 1, group = G })
+          lift[#lift + 1] = K.text(ui, "Level " .. need, { size = K.t.smallT, weight = "SemiBold", color = S.bad, x = ix + 6, y = top + cardH - 26,
+              w = cardW - 12, h = 20, align = 1, group = G })
           local _, ct = K.chip(ui, "Locked", ix + 8, top + 8, S.bad, G)
           if ct then lift[#lift + 1] = ct end
         else
-          lift[#lift + 1] = K.text(ui, MX.priceLabel(item.cost), { size = K.t.smallT, weight = "SemiBold", color = S.money, x = ix + 6, y = top + cardH - 26, w = cardW - 12, h = 20, align = 1, group = G })
+          lift[#lift + 1] = K.text(ui, MX.priceLabel(item.cost), { size = K.t.smallT, weight = "SemiBold", color = S.money, x = ix + 6, y = top + cardH - 26,
+              w = cardW - 12, h = 20, align = 1, group = G })
         end
         do
           local fav = MX.favs and MX.favs[item.name]
-          local st = K.text(ui, fav and "★" or "☆", { size = K.t.body + 2, weight = "SemiBold", color = fav and S.warn or alpha(S.text, 0.35), x = ix + cardW - 30, y = top + 4, w = 26, h = 24, align = 1, group = G })
+          local st = K.text(ui, fav and "★" or "☆", { size = K.t.body + 2, weight = "SemiBold", color = fav and S.warn or alpha(S.text, 0.35),
+              x = ix + cardW - 30, y = top + 4, w = 26, h = 24, align = 1, group = G })
           lift[#lift + 1] = st
           local nm = item.name
           hits[#hits + 1] = { rect = { ix + cardW - 34, top, 34, 30 }, fn = function() K.sound("ClickSound"); MX.toggleFav(nm) end }
@@ -3292,7 +3341,8 @@ function MX.drawBar()
         hintRow({ { "LMB", "Place" }, { "R", "Turn" }, { "Ctrl+Z", "Undo" }, { "RMB", "Stop placing" }, { "Esc", "Cancel" } })
       else
         if MX.moving then hintRow({ { "LMB", "Put it here" }, { "R", "Turn" }, { "RMB", "Cancel" }, { "Esc", "Cancel" } }) else
-        hintRow({ { "LMB", "Pick something to build" }, { "Type", "Search" }, { "V", "Select" }, { "X", "Bulldozer" }, { MX.KEYCHOICES[cfg.keyMap or 1], "View" }, { "Esc", "Close" } })
+        hintRow({ { "LMB", "Pick something to build" }, { "Type", "Search" }, { "V", "Select" }, { "X", "Bulldozer" },
+            { MX.KEYCHOICES[cfg.keyMap or 1], "View" }, { "Esc", "Close" } })
         end
       end
     end
@@ -3309,7 +3359,8 @@ end
 
 -- action wheel ------------------------------------------------
 MX.PIE_ICONS = {
-  { "duplicate", { "content_copy", "ContentCopy", "Copy", "FileCopy" } }, { "fill", { "add_box", "Add", "inventory_2", "Extension" } }, { "upgrade", { "Upgrade", "upgrade", "arrow_upward" } },
+  { "duplicate", { "content_copy", "ContentCopy", "Copy", "FileCopy" } }, { "fill", { "add_box", "Add", "inventory_2", "Extension" } },
+      { "upgrade", { "Upgrade", "upgrade", "arrow_upward" } },
   { "move", { "open_with", "pan_tool", "drag_pan", "Move", "control_camera" } }, { "rotate", { "rotate_right", "Refresh", "Sync", "autorenew" } },
   { "zoom", { "zoom_in", "Search", "Visibility" } }, { "sell", { "Sell", "Delete", "Money", "Trash" } },
   { "turn on", { "Power", "Bolt" } }, { "turn off", { "PowerOff", "Power", "Bolt" } }, { "fix", { "Repair", "Wrench", "Build" } },
@@ -3389,7 +3440,8 @@ function MX.openPie(it, armed)
     local rect = { 0, 0, bw, bh }
     local kind = a.danger and K.DANGER or (a.primary and K.PRIMARY or K.SECONDARY)
     K.shadow(sub, lx, ly, bw, bh, K.t.small, G, 0.7)
-    local c = K.button(sub, { tag = "pie", group = G, x = lx, y = ly, w = bw, h = bh, text = (armed and a.danger) and "Click to confirm" or a.label, icon = MX.pieIcon(a.label), kind = kind,
+    local c = K.button(sub, { tag = "pie", group = G, x = lx, y = ly, w = bw, h = bh, text = (armed and a.danger) and "Click to confirm" or a.label,
+        icon = MX.pieIcon(a.label), kind = kind,
       size = size, rect = rect, radius = bh / 2 })
     if armed and a.danger then c.base = K.buttonLook(K.DANGER).hov end
     c.ol = c.ol or alpha(S.text, 0.12)
@@ -3545,7 +3597,8 @@ function MX.calibrate()
   local p = map.pose
   if not pc or not p or not map.vw then return end
   local d, rx, uy = 1500, 400, 250
-  local P = { X = p.cx + p.f[1] * d + p.r[1] * rx + p.u[1] * uy, Y = p.cy + p.f[2] * d + p.r[2] * rx + p.u[2] * uy, Z = p.cz + p.f[3] * d + p.r[3] * rx + p.u[3] * uy }
+  local P = { X = p.cx + p.f[1] * d + p.r[1] * rx + p.u[1] * uy, Y = p.cy + p.f[2] * d + p.r[2] * rx + p.u[2] * uy,
+      Z = p.cz + p.f[3] * d + p.r[3] * rx + p.u[3] * uy }
   local out = {}
   local ok = pcall(function() pc:ProjectWorldLocationToScreen(P, out, false) end)
   if not ok or type(out.X) ~= "number" or out.X == 0 then return end
@@ -3697,16 +3750,16 @@ local function openMap()
   local cam = safe(function() return map.world:SpawnActor(cls, { X = pose.cx, Y = pose.cy, Z = pose.cz }, { Pitch = map.cur.pitch, Yaw = 0, Roll = 0 }) end)
   if not valid(cam) then toast(TITLE .. " couldn't create the map camera", 3); log("map: camera spawn failed"); return end
   map.camActor = cam
-  pcall(function() local cc = cam.CameraComponent; cc.FieldOfView = FOV; cc.bConstrainAspectRatio = false end)
+  pcall(function() local camComp = cam.CameraComponent; camComp.FieldOfView = FOV; camComp.bConstrainAspectRatio = false end)
   -- use the player camera's look (outlines and color grading live in its post-process settings)
   do
     local pcam = safe(function() return pawn:GetComponentByClass(StaticFindObject("/Script/Engine.CameraComponent")) end)
     local okPP, errPP = false, "no player camera"
     if valid(pcam) then
       okPP, errPP = pcall(function()
-        local cc = cam.CameraComponent
-        cc.PostProcessSettings = pcam.PostProcessSettings
-        cc.PostProcessBlendWeight = pcam.PostProcessBlendWeight
+        local camComp = cam.CameraComponent
+        camComp.PostProcessSettings = pcam.PostProcessSettings
+        camComp.PostProcessBlendWeight = pcam.PostProcessBlendWeight
       end)
     end
     local nb = safe(function() return #pcam.PostProcessSettings.WeightedBlendables.Array end)
@@ -3881,7 +3934,8 @@ local function mapTick()
     local vt = safe(function() return pc:GetViewTarget() end)
     if vt and valid(vt) and safe(function() return okey(vt) end) ~= safe(function() return okey(map.camActor) end) then
       map.viewFix = (map.viewFix or 0) + 1
-      if map.viewFix <= 5 then log("map: view target was taken back, restoring"); pcall(function() pc:SetViewTargetWithBlend(map.camActor, 0, 0, 0, false) end) end
+      if map.viewFix <= 5 then log("map: view target was taken back, restoring");
+          pcall(function() pc:SetViewTargetWithBlend(map.camActor, 0, 0, 0, false) end) end
     end
   end
 
@@ -3941,7 +3995,8 @@ local function mapClick(right)
   MX.pickDebug = false
   if MX.debugClicks then
     local b = MX.pdBest or {}
-    log(string.format("picked %s (mouse %.0f,%.0f scale %.3f items %d nearest %s d=%s at %s,%s)", tostring(it and (it.name or itemName(it))), mx, my, map.scale or -1, #map.items, tostring(b[2]), tostring(b[1]), tostring(b[3]), tostring(b[4])))
+    log(string.format("picked %s (mouse %.0f,%.0f scale %.3f items %d nearest %s d=%s at %s,%s)", tostring(it and (it.name or itemName(it))), mx, my,
+        map.scale or -1, #map.items, tostring(b[2]), tostring(b[1]), tostring(b[3]), tostring(b[4])))
   end
   map.sel = it
   map.cardDirty = true
@@ -4223,7 +4278,16 @@ RegisterHook("/Script/Engine.PlayerController:ClientRestart", function()
     MX.tinted, MX.lit, MX.busyUntil, MX.dozeArm, MX.dozeGroup = {}, {}, nil, nil, nil
     MX.crumb("world load: caches cleared")
   end)
-  later(4000, function() pcall(MX.updateNotice) end)
+  later(4000, function()
+    -- the startup check can run before a save is loaded, so look at the world fields again now
+    pcall(function()
+      if not MX.check then return end
+      MX.check.fieldMiss = MX.fieldCheck()
+      if #MX.check.fieldMiss > 0 then MX.warn("game check: missing fields: " .. table.concat(MX.check.fieldMiss, ", "), "check")
+      else log("game check: fields ok on " .. tostring(MX.fieldsSeen), "check") end
+    end)
+    pcall(MX.updateNotice)
+  end)
 end)
 
 local function slowTick()
@@ -4287,10 +4351,51 @@ MX.NEEDS = {
   "/Script/AITycoon.DCTPlayerController:ServerUpgradeBuildable", "/Script/AITycoon.DCTPlayerController:ServerSellRackWithContents",
   "/Script/AITycoon.DCTPlayerController:ServerUnstuck", "/Script/AITycoon.DCTPlayerController:ServerSetTimeStopped",
   "/Script/AITycoon.DCTPlayerController:ClientShowToast",
+  "/Script/AITycoon.DCTPlayerController:ServerRenameRack", "/Script/AITycoon.DCTPlayerController:ServerRenameMachine",
   "/Script/BaquBuild.BaquBuilderComponent:ServerRequestPlace", "/Script/BaquBuild.BaquBuilderComponent:ServerRequestMove",
   "/Script/BaquBuild.BaquBuilderComponent:ServerRequestRemove", "/Script/BaquBuild.BaquBuilderComponent:ClientMoveResult",
   "/Script/BaquBuild.BaquBuilderComponent:ClientBuildResult", "/Script/BaquBuild.BaquBuildSubsystem:SnapToGrid",
 }
+-- game fields we read. most need a loaded world, so this runs at startup and again after a save loads
+function MX.fieldCheck()
+  local g = gameState(); local prog = g and comp(g, "Progression")
+  local fieldMiss, seen = {}, {}
+  if g then seen[#seen + 1] = "DCTGameState" end
+  if prog then seen[#seen + 1] = "Progression" end
+  if g then
+    for _, f in ipairs({ "Progression", "Staff", "CompanyMoney", "CompanyTokens" }) do
+      if safe(function() return g[f] end) == nil then fieldMiss[#fieldMiss + 1] = "DCTGameState." .. f end
+    end
+  end
+  if prog then
+    for _, f in ipairs({ "XP", "Level", "Catalog", "HallStage" }) do
+      if safe(function() return prog[f] end) == nil then fieldMiss[#fieldMiss + 1] = "Progression." .. f end
+    end
+  end
+  -- fields the health labels and the coolant overlay read. checked on the first one we find,
+  -- a world without that kind of machine (or no world yet) just skips it
+  local function needFields(label, obj, fields)
+    if not valid(obj) then return end
+    seen[#seen + 1] = label
+    for _, f in ipairs(fields) do
+      local v = safe(function()
+        local o = obj
+        for part in f:gmatch("[^%.]+") do o = o[part] end
+        return o
+      end)
+      if v == nil then fieldMiss[#fieldMiss + 1] = label .. "." .. f end
+    end
+  end
+  needFields("DCTBreakdownSettings", safe(function() return StaticFindObject("/Script/AITycoon.Default__DCTBreakdownSettings") end),
+    { "LiquidRackFromTier", "CoolantNormalLevel", "CoolantDryLevel" })
+  needFields("DCTServerRack", safe(function() return FindFirstOf("DCTServerRack") end),
+    { "Runtime.Status", "Runtime.RackCoolingCause", "RackTier", "CoolingSource", "CustomRackName" })
+  needFields("DCTWaterStage", safe(function() return FindFirstOf("DCTWaterStage") end), { "Problem", "Condition" })
+  needFields("DCTConsumableComponent", safe(function() return FindFirstOf("DCTConsumableComponent") end),
+    { "Item", "Amount", "ServiceBelow" })
+  MX.fieldsSeen = table.concat(seen, ", ")
+  return fieldMiss
+end
 function MX.selfCheck()
   do
     local g1, g2 = gameState(), gameState()
@@ -4310,18 +4415,7 @@ function MX.selfCheck()
       sigs[#sigs + 1] = path .. "(" .. table.concat(parts, ", ") .. ")"
     else miss[#miss + 1] = path end
   end
-  local g = gameState(); local prog = g and comp(g, "Progression")
-  local fieldMiss = {}
-  if g then
-    for _, f in ipairs({ "Progression", "Staff", "CompanyMoney", "CompanyTokens" }) do
-      if safe(function() return g[f] end) == nil then fieldMiss[#fieldMiss + 1] = "DCTGameState." .. f end
-    end
-  end
-  if prog then
-    for _, f in ipairs({ "XP", "Level", "Catalog", "HallStage" }) do
-      if safe(function() return prog[f] end) == nil then fieldMiss[#fieldMiss + 1] = "Progression." .. f end
-    end
-  end
+  local fieldMiss = MX.fieldCheck()
   -- compare with what the last run saw
   local changed = {}
   local old = {}
@@ -4609,7 +4703,8 @@ function MX.itemsIn(x0, y0, x1, y1)
   end
   return out
 end
-local function boxFromDrag(d, mx, my) return { math.min(d.x, mx) / map.scale, math.min(d.y, my) / map.scale, math.abs(mx - d.x) / map.scale, math.abs(my - d.y) / map.scale } end
+local function boxFromDrag(d, mx, my) return { math.min(d.x, mx) / map.scale, math.min(d.y, my) / map.scale, math.abs(mx - d.x) / map.scale,
+    math.abs(my - d.y) / map.scale } end
 
 -- favourites
 MX.favs = {}
@@ -4789,7 +4884,8 @@ function MX.pasteOutline(mx, my)
   local cash = MX.money() or 0
   local ok = cash >= MX.clip.cost
   MX.drawFootprint((x0 + x1) / 2, (y0 + y1) / 2, MX.buildZ(), 0, { X = (x1 - x0) / 2, Y = (y1 - y0) / 2 }, ok and S.ok or S.bad)
-  MX.status(string.format("Paste %d %s  ·  %s  ·  R to turn  ·  right-click to stop", #spots, #spots == 1 and "thing" or "things", MX.moneyLabel(MX.clip.cost)), not ok)
+  MX.status(string.format("Paste %d %s  ·  %s  ·  R to turn  ·  right-click to stop", #spots, #spots == 1 and "thing" or "things",
+      MX.moneyLabel(MX.clip.cost)), not ok)
   MX.statusAt(mx, my)
 end
 function MX.pasteHere(mx, my)
@@ -4829,14 +4925,16 @@ function MX.snapGuides()
 end
 
 -- view tools --------------------------------------------------
-function MX.ov(it)
-  local mode = cfg.mapOverlay or 0
-  if mode == 0 or it.kind == "other" then return nil end
+-- overlay label and colour for one machine, read from the game (scan time only, see MX.scanExtras)
+function MX.ovNow(it)
+  local ovMode = cfg.mapOverlay or 0
+  if ovMode == 0 or it.kind == "other" then return nil end
   local now = os.clock()
-  if it._ov and it._ov.m == mode and now - it._ov.at < 1 then return it._ov end
+  if it._ov and it._ov.m == ovMode and now - it._ov.at < 1 then return it._ov end
   local t, c
   local function perSec(v) v = v or 0; if v < 100 then return string.format("$%.2f", v) end; return MX.moneyLabel(v) end
-  local rt = it.kind == "rack" and safe(function() local r = it.a.Runtime; return { st = r.Status, pd = r.PowerDemandKW, ps = r.PowerSupplyKW, cd = r.CoolingDemandKW,
+  local rt = it.kind == "rack" and safe(function() local r = it.a.Runtime; return { st = r.Status, pd = r.PowerDemandKW, ps = r.PowerSupplyKW,
+      cd = r.CoolingDemandKW,
     cs = r.CoolingSupplyKW, tok = r.TokensPerSecond, cost = r.CostPerSecond } end)
   local ur = it.kind == "util" and safe(function() local r = it.a.Runtime; return { del = r.DeliveredKW, dem = r.DemandKW, cost = r.CostPerSecond } end)
   local kind = it.kind == "util" and (tonumber(safe(function() return it.a.Kind end)) or 0) or nil
@@ -4844,11 +4942,12 @@ function MX.ov(it)
     if v >= 0.95 then return S.ok elseif v >= (lowBad or 0.7) then return S.warn end
     return S.bad
   end
-  if mode == 1 or mode == 2 then
-    local want = mode == 1 and "power" or "cool"
+  if ovMode == 1 or ovMode == 2 then
+    local want = ovMode == 1 and "power" or "cool"
     if rt and rt.st and rt.st ~= 0 then
       local d, s = want == "power" and rt.pd or rt.cd, want == "power" and rt.ps or rt.cs
-      if d and d > 0 then local v = math.min(1, (s or 0) / d); t = string.format("%d%% %s", math.floor(v * 100 + 0.5), want == "power" and "power" or "cooled"); c = grade(v) end
+      if d and d > 0 then local v = math.min(1, (s or 0) / d); t = string.format("%d%% %s", math.floor(v * 100 + 0.5), want == "power" and "power"
+          or "cooled"); c = grade(v) end
     elseif ur and kind and ((want == "power" and (kind == 0 or kind == 5 or kind == 6)) or (want == "cool" and (kind == 1 or kind == 3 or kind == 4))) then
       local cap = tonumber(safe(function() return it.a:GetEffectiveCapacityKW() end)) or tonumber(safe(function() return it.a.CapacityKW end))
       if cap and cap > 0 then
@@ -4857,7 +4956,7 @@ function MX.ov(it)
         c = load > 0.95 and S.bad or (load > 0.75 and S.warn or S.ok)
       end
     end
-  elseif mode == 4 then
+  elseif ovMode == 4 then
     -- liquid cooling: racks from the game's liquid tier up, and the coolant chain feeding them
     local cs = MX.coolSettings()
     if it.kind == "rack" then
@@ -4879,10 +4978,11 @@ function MX.ov(it)
       local racks = tonumber(safe(function() return it.a.Runtime.RacksBehind end)) or tonumber(safe(function() return it.a.Runtime.Consumers end)) or 0
       if h == "bad" or h == "warn" then t, c = why, (h == "bad" and S.bad or S.warn)
       elseif type(lv) == "number" and lv > 0 then
-        t = string.format("Coolant %d%%", math.floor(math.min(1, lv / cs.normal) * 100 + 0.5)) .. (racks > 0 and ("  ·  " .. racks .. " racks") or ""); c = S.ok
+        t = string.format("Coolant %d%%", math.floor(math.min(1, lv / cs.normal) * 100 + 0.5))
+          .. (racks > 0 and ("  ·  " .. racks .. " racks") or ""); c = S.ok
       else t = racks > 0 and (racks .. (racks == 1 and " rack" or " racks")) or "Coolant"; c = S.ok end
     end
-  elseif mode == 3 then
+  elseif ovMode == 3 then
     if rt then
       local tok, cost = rt.tok or 0, rt.cost or 0
       if tok > 0 or cost > 0 then
@@ -4891,7 +4991,7 @@ function MX.ov(it)
       end
     elseif ur and (ur.cost or 0) > 0 then t = "−" .. perSec(ur.cost) .. "/s"; c = S.sub end
   end
-  it._ov = { m = mode, at = now, t = t, c = c }
+  it._ov = { m = ovMode, at = now, t = t, c = c }
   return it._ov
 end
 function MX.findMatches()
@@ -4989,12 +5089,14 @@ function MX.inputBox(ui, G, hits, o)
     cw = K.width(o.count, K.t.caption + 1) + 16
     local cx = x + w - right - cw - 2
     K.box(ui, alpha(o.bad and S.bad or S.text, o.bad and 0.18 or 0.08), nil, 0, 8, cx, y + (h - 20) / 2, cw, 20, G)
-    K.text(ui, o.count, { size = K.t.caption + 1, weight = "SemiBold", color = o.bad and S.bad or S.sub, x = cx, y = y + (h - 20) / 2, w = cw, h = 20, align = 1, group = G })
+    K.text(ui, o.count, { size = K.t.caption + 1, weight = "SemiBold", color = o.bad and S.bad or S.sub, x = cx, y = y + (h - 20) / 2, w = cw, h = 20,
+        align = 1, group = G })
   end
   local room = w - (tx - x) - right - cw - 8
   local shown = text
   while #shown > 0 and K.width(shown, K.t.body) > room do shown = shown:sub(2) end
-  K.text(ui, text ~= "" and shown or (focus and "" or o.placeholder), { size = K.t.body, color = text ~= "" and S.text or S.muted, x = tx, y = y, w = room, h = h, group = G })
+  K.text(ui, text ~= "" and shown or (focus and "" or o.placeholder), { size = K.t.body, color = text ~= "" and S.text or S.muted, x = tx, y = y, w = room,
+      h = h, group = G })
   if focus then
     local caretX = tx + (text ~= "" and K.width(shown, K.t.body) or 0) + 1
     MX.caret = K.box(ui, K.FocusOutline or S.accent, nil, 0, 1, caretX, y + 10, 2, h - 20, G)
@@ -5074,7 +5176,8 @@ function MX.pasteSpawn()
   MX.pasteActors = list
   local nParts = 0
   for _, e in ipairs(MX.clip.list) do nParts = nParts + #(e.parts or {}) end
-  log(string.format("paste preview: %d meshes from %d parts (last lookup: %s, comps %s)", #list, nParts, tostring(MX.compWhy), tostring(MX.capStat and MX.capStat.comps)), "paste")
+  log(string.format("paste preview: %d meshes from %d parts (last lookup: %s, comps %s)", #list, nParts, tostring(MX.compWhy),
+      tostring(MX.capStat and MX.capStat.comps)), "paste")
 end
 do
   function MX.pastePreview(mx, my)
@@ -5209,10 +5312,8 @@ for _, n in ipairs({ "moveTo", "placeAt", "sell", "pasteHere", "doUndo", "doRedo
   if type(f) == "function" then MX[n] = function(...) MX.busy(3); local r = { f(...) }; MX.busy(3); return table.unpack(r) end end
 end
 -- scan-time readings
--- health/overlay numbers get read once per scan (every 2s) from a fresh list and cached.
--- drawing only uses the cached values
-MX.healthNow = MX.health
-MX.ovNow = MX.ov
+-- MX.healthNow / MX.ovNow read the game (slow). they run once per scan (every 2s) in MX.scanExtras
+-- and the results are cached on each item. drawing only uses MX.health / MX.ov below, which read that cache
 -- coolant links for the overlay: each liquid rack to what feeds it, each coolant machine to its input
 function MX.coolLinks(items)
   local byKey, out = {}, {}
@@ -5360,6 +5461,7 @@ end
 MX.OTHER_KEYS = {
   { id = "MultiMove", label = "MultiMove", keys = { { "Q", "select" }, { "G", "group move" } } },
   { id = "DCT_NetSec", label = "Network Security", keys = { { "T", "terminal" } } },
+  { id = "FloorTiles", label = "Floor Tiles", keys = { { "T", "lift a tile", "key" } } },
   { id = "PosterMod", label = "Poster", keys = { { "V", "image", "key" }, { "F", "shape", "shape_key" } } },
   { id = "TheOffice", label = "The Office", keys = { { "E", "use" } } },
   { id = "SlaDiagnose", label = "SLA Diagnose", keys = { { "F6", "report", "report_key" } } },
@@ -5387,7 +5489,7 @@ end
 do
   local found = {}
   for _, id in ipairs({ "DCT_SecondFloor", "AreaExtension", "TheOffice", "MultiMove", "RackRenamer", "PosterMod", "CeilingShelf",
-    "DCT_NetSec", "DCT_Chat", "DCT_TVAndBotStation", "BetterTransformers", "GlasfaserSchrank", "BuildLimit", "OfficeCat" }) do
+    "DCT_NetSec", "DCT_Chat", "DCT_TVAndBotStation", "BetterTransformers", "GlasfaserSchrank", "BuildLimit", "OfficeCat", "FloorTiles" }) do
     if MX.modOn(id, id) then found[#found + 1] = id end
   end
   log((KIT and "running from DCTMods (DCT ModKit " .. tostring(KIT.version) .. ")" or "running from ue4ss\\Mods")
@@ -5410,7 +5512,7 @@ function MX.sfPlace()
   local now = os.clock()
   if MX.sfAt and now - MX.sfAt < 3 then return MX.sfP end
   MX.sfAt = now
-  local place
+  local floor
   for _, path in ipairs({ ROOT .. "DCTMods/DCT_SecondFloor.floor.txt", "ue4ss/Mods/DCT_SecondFloor.floor.txt",
     "ue4ss/Mods/DCT_SecondFloor/DCT_SecondFloor.floor.txt" }) do
     local f = io.open(path, "r")
@@ -5419,18 +5521,18 @@ function MX.sfPlace()
       if line:find("floor ", 1, true) == 1 then
         local F = {}
         for k, v in line:gmatch("(%w+)=(%S+)") do F[k] = v end
-        if tonumber(F.z) then place = { x = tonumber(F.x), y = tonumber(F.y), z = tonumber(F.z), mode = F.mode } end
+        if tonumber(F.z) then floor = { x = tonumber(F.x), y = tonumber(F.y), z = tonumber(F.z), mode = F.mode } end
       end
     end
-    if place then break end
+    if floor then break end
   end
-  if (place ~= nil) ~= (MX.sfP ~= nil) then
-    log("second floor: " .. (place and ("found at z " .. place.z) or "none"), "floors")
+  if (floor ~= nil) ~= (MX.sfP ~= nil) then
+    log("second floor: " .. (floor and ("found at z " .. floor.z) or "none"), "floors")
     map.rebuildTop = true -- show or drop the Ground / Upper switch
   end
-  MX.sfP = place
-  if not place then MX.floor = 1 end
-  return place
+  MX.sfP = floor
+  if not floor then MX.floor = 1 end
+  return floor
 end
 -- which floor a height belongs to
 function MX.floorOf(z)
@@ -5500,7 +5602,8 @@ function MX.upstairs(p)
     if vis then shown = shown + 1 end
   end
   for _, t in ipairs(safe(function() return FindAllOf("TargetPoint") end) or {}) do
-    if valid(t) and (safe(function() return t:ActorHasTag(FName("DCTModFloor")) end) == true or safe(function() return t:ActorHasTag(FName("DCTModShield")) end) == true) then add(t) end
+    if valid(t) and (safe(function() return t:ActorHasTag(FName("DCTModFloor")) end) == true
+        or safe(function() return t:ActorHasTag(FName("DCTModShield")) end) == true) then add(t) end
   end
   local top = p.z + MX.SF_HEIGHT - 60
   local seen = {}
@@ -5751,7 +5854,8 @@ function MX.updateNotice()
   if ver and ver ~= "" then MX.file("game_version.txt", "w", ver .. "\n") end
   local broken = #c.miss + #c.fieldMiss
   if broken > 0 then
-    toast(TITLE .. ": the game changed and " .. broken .. (broken == 1 and " thing this mod needs is gone." or " things this mod needs are gone.") .. " Some tools may not work until the mod is updated.", 3)
+    toast(TITLE .. ": the game changed and " .. broken .. (broken == 1 and " thing this mod needs is gone."
+        or " things this mod needs are gone.") .. " Some tools may not work until the mod is updated.", 3)
   elseif #c.changed > 0 then
     toast(TITLE .. ": the game updated. Everything checked out, but if something acts up, look for a mod update.", 6)
   elseif last and ver and last ~= ver then
