@@ -6,7 +6,9 @@ Unofficial fan mod, not made by or affiliated with the devs.
 
 ![Build Mode+](media/screenshot.png)
 
-<!-- DEMO VIDEO: while editing this file on GitHub, drag BuildModePlus-demo.mp4 onto this line. GitHub uploads it and puts its link here, and the video then plays right on the page. -->
+
+https://github.com/user-attachments/assets/afda8fdb-47a6-4cf9-aa1a-3b0bfd1228ac
+
 
 Download the latest zip from [Releases](../../releases).
 
