@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.1
+- Works with [Floor Tiles](https://github.com/EvilGnome93/DCT-FloorTiles). Tested together in game: the tiles show on the map, building and selling from the map works on top of them, and T in the map only tilts the view
+- Settings warns you when one of your keys is Floor Tiles' tile key (it reads the key you set in Floor Tiles too)
+- Checked against DCT ModKit 0.8.5 and 0.8.6, nothing needed changing. Item pictures get looked up again if the ModKit cleared them when you load a save from the main menu
+- The game check in the log now also looks at the things the health labels and the Coolant overlay read, and checks again after a save loads. Before, it ran in the main menu, before there was a world to look at
+- Rename is part of the game check now, so a game update that breaks it shows up in the log
+- Tidied up the code. Nothing changes in how it plays
+
 ## 1.5.0
 - Next problem and the red/yellow markers now know the late-game problems: clogged air filters, fouled coolant loops, coolant running low or dry, water stages with no water / wrong water / no drain, salt, filter cartridges and RO membranes running out, tripped breakers, and drives or blades waiting for a swap. A throttled rack now says why
 - New Coolant overlay: liquid racks show how well they're cooled, CDUs, cryo plants and other coolant machines show their level and how many racks hang off them, and lines show what feeds what
