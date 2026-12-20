@@ -7,7 +7,7 @@
   works with DCT Second Floor if it's installed.
 ]]
 local MOD_NAME, TITLE = "BuildModePlus", "Build Mode+"
-local VERSION = "1.4.0"
+local VERSION = "1.4.1"
 -- the DCT ModKit (what the ModRack launcher installs) runs us from DCTMods\BuildModePlus and hands us a DCT table.
 -- without it we're a plain UE4SS mod in ue4ss\Mods\BuildModePlus. the game's working folder is Win64 either way
 local KIT = type(DCT) == "table" and type(DCT.mod) == "table" and DCT or nil
@@ -469,7 +469,7 @@ local TOK = {
 
 function K.style() return safe(function() local s = FindFirstOf("DCTUIStyle"); if valid(s) then return s end end) end
 
-function K.ready()
+function K.setup()
   if K.ready then return true end
   if os.clock() - K.tried < 5 then return false end
   K.tried = os.clock()
@@ -1004,7 +1004,7 @@ function K.icon(ui, names, size, color, x, y, w, h, group)
   return K.text(ui, g, { icon = true, size = size, color = color, x = x, y = y, w = w, h = h, align = 1, group = group, noShadow = true })
 end
 function K.concept(...)
-  K.ready()
+  K.setup()
   for _, n in ipairs({ ... }) do
     local c = K.concepts and K.concepts[n:lower()]
     if c then return c end
@@ -1012,7 +1012,7 @@ function K.concept(...)
 end
 -- buildable picture: style table first, then the definition's own icon
 function K.picture(def)
-  K.ready()
+  K.setup()
   K.picCache = K.picCache or {}
   local key = okey(def) or "?"
   if K.picCache[key] ~= nil then return K.picCache[key] or nil end
@@ -2635,7 +2635,7 @@ function MX.buildBar()
   end
 end
 function MX.drawBar()
-  K.ready()
+  K.setup()
   removeAll(map.barWidgets); map.barWidgets = {}
   K.clear("bar")
   local keep = {}
@@ -3117,7 +3117,7 @@ end
 function MX.openPie(it, armed)
   MX.closePie()
   if armed then MX.armedSell = armed end
-  K.ready()
+  K.setup()
   local ui = map.ui
   local acts = MX.pieActions(it)
   MX.pie = it
@@ -3317,7 +3317,7 @@ function MX.ghostColor(prev, ok)
   if not MX.ghostLogged then MX.ghostLogged = true; log("ghost color: mid=" .. tostring(valid(mid)) .. " set " .. n) end
 end
 function MX.catIcon(name)
-  K.ready()
+  K.setup()
   local ic = K.catIcons and K.catIcons[(name or ""):lower()]
   if ic then return { ic } end
 end
