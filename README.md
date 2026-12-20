@@ -12,9 +12,10 @@ Download the latest zip from [Releases](../../releases).
 
 **Map (M)**
 - Free camera over your hall. Pan with WASD or by dragging, zoom with the wheel, Q/E to turn, T to tilt
-- Click a machine to get its action wheel (upgrade, move, rotate, duplicate, sell, zoom in)
-- Power / cooling / profit overlays so you can spot the problem machines
-- Search for a machine by name, or jump straight to the next problem
+- Click a machine to get its action wheel (upgrade, move, rotate, duplicate, rename, sell, zoom in)
+- Power / cooling / profit / coolant overlays so you can spot the problem machines. The coolant one shows your liquid cooling: CDUs, cryo plants, manifolds, the racks they feed, and lines between them
+- Search for a machine by name, or jump straight to the next problem. It knows the late-game stuff too: clogged air filters, fouled coolant loops, low coolant, salt / filters / RO membranes running out, tripped breakers, blades and drives waiting for a swap
+- Rename racks and machines right from the map (Shift for capitals, empty name puts the game's name back)
 - Machine count and your money always on screen
 
 **Build (B)**
