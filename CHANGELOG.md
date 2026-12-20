@@ -4,6 +4,9 @@
 - Next problem and the red/yellow markers now know the late-game problems: clogged air filters, fouled coolant loops, coolant running low or dry, water stages with no water / wrong water / no drain, salt, filter cartridges and RO membranes running out, tripped breakers, and drives or blades waiting for a swap. A throttled rack now says why
 - New Coolant overlay: liquid racks show how well they're cooled, CDUs, cryo plants and other coolant machines show their level and how many racks hang off them, and lines show what feeds what
 - Rename racks and machines from the action wheel. It uses the game's own rename, so the name shows in the game too and it works for guests in co-op
+- The Coolant overlay explains itself in the hint line, and a liquid rack with no coolant hooked up says "not connected"
+- Fixed: after selling your last racks, the map could keep counting them
+- Fixed: clicking a card or the X while a text box was active sometimes did nothing
 
 ## 1.4.2
 - Items you haven't unlocked yet show up greyed out with a "Locked" tag and the level they need. Hover one to see the full requirement, clicking it tells you instead of trying to place it. They sit after the things you can build
