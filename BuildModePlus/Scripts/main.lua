@@ -7,7 +7,7 @@
   works with DCT Second Floor if it's installed.
 ]]
 local MOD_NAME, TITLE = "BuildModePlus", "Build Mode+"
-local VERSION = "1.4.2"
+local VERSION = "1.5.0"
 -- the DCT ModKit (what the ModRack launcher installs) runs us from DCTMods\BuildModePlus and hands us a DCT table.
 -- without it we're a plain UE4SS mod in ue4ss\Mods\BuildModePlus. the game's working folder is Win64 either way
 local KIT = type(DCT) == "table" and type(DCT.mod) == "table" and DCT or nil
@@ -1049,6 +1049,16 @@ end
 -- map ---------------------------------------------------------
 local RACK_STATUS = { [0] = "Off", "Missing parts", "PSU overloaded", "No power", "Running", "Throttled", "No network", "Network outage" }
 local UTIL_KIND = { [0] = "Power", "Cooling", "Data", "Water", "Drain", "Medium voltage", "High voltage" }
+-- why a rack gets less cooling or power than it asks for (the game's EDCTSupplyIssue)
+local SUPPLY_ISSUE = { [1] = "Power overloaded", [2] = "Cooling overloaded", [3] = "No cooling", [4] = "Power failure",
+  [5] = "Cooling failure", [6] = "Starting up", [7] = "Needs service", [8] = "Cable damaged", [9] = "Splitter overloaded",
+  [10] = "Air filter clogged", [11] = "Coolant loop fouled" }
+-- service jobs the game hands out (EDCTRepairJob). the automatic ones (9, 10, 11) fix themselves, so they're left out
+local REPAIR_JOB = { [1] = "Generator needs service", [2] = "Generator needs a repair", [3] = "Coolant needs service",
+  [4] = "Coolant needs a repair", [5] = "Network needs fixing", [6] = "Breaker tripped", [7] = "Coolant needs a reset",
+  [8] = "Air filter needs changing", [12] = "Reactor needs resin", [13] = "Drive needs swapping", [14] = "Blade needs swapping" }
+local WATER_PROBLEM = { [1] = "No water", [2] = "Wrong water quality", [3] = "No power", [4] = "No drain", [5] = "Empty" }
+local SUPPLY_NAME = { WaterCartridge = "Filter cartridge", SaltBag = "Salt", RoMembrane = "RO membrane" }
 local FOV = 55
 local MIN_DIST, MAX_DIST = 600, 9000
 
@@ -1168,22 +1178,84 @@ local function itemName(it)
     or ((UTIL_KIND[safe(function() return a.Kind end) or -1] or "Machine") .. " machine")
 end
 -- health of a machine on the map: "ok", "warn" or "bad", with the reason in words
+-- the service job a repair part of a machine is waiting for, in words
+local function jobOf(part)
+  if part == nil or not valid(part) then return nil end
+  local j = safe(function() return part.State.Job end)
+  return type(j) == "number" and REPAIR_JOB[j] or nil
+end
+-- the game's own settings for liquid cooling (which rack tier goes liquid, coolant levels)
+function MX.coolSettings()
+  if MX.cs then return MX.cs end
+  local bs = safe(function() return StaticFindObject("/Script/AITycoon.Default__DCTBreakdownSettings") end)
+  local function num(f, d) local v = bs and safe(function() return bs[f] end); return type(v) == "number" and v or d end
+  MX.cs = { liquidFrom = num("LiquidRackFromTier", 4), normal = num("CoolantNormalLevel", 0.72), dry = num("CoolantDryLevel", 0.12) }
+  return MX.cs
+end
+function MX.clsName(a)
+  local k = okey(a)
+  MX.clsCache = MX.clsCache or {}
+  if k and MX.clsCache[k] then return MX.clsCache[k] end
+  local n = safe(function() return a:GetClass():GetFName():ToString() end) or ""
+  if k then MX.clsCache[k] = n end
+  return n
+end
+-- part of the liquid cooling chain: CDUs, cryo plants, buffer tanks, coolant manifolds, junctions and combiners, immersion tanks
+function MX.isCoolant(a)
+  local n = MX.clsName(a)
+  return n:find("Coolant", 1, true) ~= nil or n:find("Cryo", 1, true) ~= nil or n:find("BufferTank", 1, true) ~= nil
+    or n:find("Immersion", 1, true) ~= nil or n:find("CDU", 1, true) ~= nil
+end
 function MX.health(it)
   if it.kind == "other" then return "ok", "" end
+  local a = it.a
   if it.kind == "rack" then
-    local st = safe(function() return it.a.Runtime.Status end)
-    if st == 4 then return "ok", "Running"
-    elseif st == 5 then return "warn", "Throttled"
-    elseif st == nil or st == 0 then return "off", "Off"
+    local st = safe(function() return a.Runtime.Status end)
+    if st == nil or st == 0 then return "off", "Off" end
+    -- a service the rack is waiting for says more than the status does
+    local job = jobOf(safe(function() return a.FilterRepair end)) or jobOf(safe(function() return a.LoopRepair end))
+      or jobOf(safe(function() return a.Repair end))
+    local cause = safe(function() return a.Runtime.RackCoolingCause end)
+    local why = type(cause) == "number" and SUPPLY_ISSUE[cause] or nil
+    if st ~= 4 and st ~= 5 then return "bad", (RACK_STATUS[st] or "Problem") .. (job and (" · " .. job) or "") end
+    if st == 5 then return "warn", "Throttled" .. ((job or why) and (": " .. (job or why)) or "") end
+    if job then return "warn", job end
+    -- still running, but the game already counts it against the rack's cooling
+    if cause == 7 or cause == 8 or cause == 10 or cause == 11 then return "warn", why end
+    return "ok", "Running"
+  end
+  local c = safe(function() return a.Condition end)
+  local job = jobOf(safe(function() return a.Repair end))
+  if c == 2 then return "bad", job or "Broken" end
+  if c == 1 then return "warn", job or "Needs attention" end
+  -- water and coolant stages (treatment, RO, CDU, cryo plant...) say what's missing
+  local wp = safe(function() return a.Problem end)
+  if type(wp) == "number" and WATER_PROBLEM[wp] then return (wp == 2 and "warn" or "bad"), WATER_PROBLEM[wp] end
+  if job then return "warn", job end
+  -- coolant running dry
+  if MX.isCoolant(a) then
+    local lv = safe(function() return a.Repair.State.Level end)
+    local cs = MX.coolSettings()
+    if type(lv) == "number" and lv > 0 then
+      if lv <= cs.dry + 0.01 then return "bad", "Coolant dry" end
+      if lv < (cs.normal + cs.dry) / 2 then return "warn", "Coolant low" end
     end
-    return "bad", RACK_STATUS[st] or "Problem"
   end
-  local c = safe(function() return it.a.Condition end)
-  if c == 2 then return "bad", "Broken"
-  elseif c == 1 then return "warn", "Needs attention"
+  -- filter cartridges, salt, RO membranes
+  local cons = safe(function() local c2 = a.Consumable; if valid(c2) then return c2 end end)
+  if cons then
+    local amt, below = safe(function() return cons.Amount end), safe(function() return cons.ServiceBelow end)
+    local item = safe(function() return cons.Item:ToString() end)
+    -- some machines carry an empty supply slot (a cryo plant's says "None"): nothing to run out of there
+    local real = type(item) == "string" and item ~= "" and item ~= "None"
+    local nm = SUPPLY_NAME[item or ""] or (real and item:gsub("(%l)(%u)", "%1 %2")) or "Supplies"
+    if real and type(amt) == "number" and type(below) == "number" then
+      if amt <= 0 then return "bad", nm .. " used up" end
+      if amt < below then return "warn", nm .. " running low" end
+    end
   end
-  local cap = tonumber(safe(function() return it.a:GetEffectiveCapacityKW() end)) or tonumber(safe(function() return it.a.CapacityKW end)) or 0
-  local load = tonumber(safe(function() return it.a.Runtime.DemandKW end)) or 0
+  local cap = tonumber(safe(function() return a:GetEffectiveCapacityKW() end)) or tonumber(safe(function() return a.CapacityKW end)) or 0
+  local load = tonumber(safe(function() return a.Runtime.DemandKW end)) or 0
   if cap > 0 and load > cap then return "bad", "Overloaded" end
   if cap > 0 and load > cap * 0.9 then return "warn", "Near capacity" end
   return "ok", "OK"
@@ -2044,6 +2116,7 @@ function MX.pieActions(it)
   list[#list + 1] = { label = "Rotate", fn = function() return MX.rotate(it) end }
   for _, e in ipairs(mid) do list[#list + 1] = e end
   list[#list + 1] = { label = "Duplicate", fn = function() return MX.duplicate(it) end }
+  if it.kind == "rack" or it.kind == "util" then list[#list + 1] = { label = "Rename", fn = function() return MX.startRename(it) end } end
   list[#list + 1] = { label = "Zoom in", fn = function() flyTo(it, 1000) end }
   local sell = { label = "Sell", danger = true, fn = function() return MX.sell(it) end }
   -- put Sell in the slot straight below the machine
@@ -2467,7 +2540,46 @@ end
 
 -- typing
 MX.search = ""
+-- renaming a rack or machine. the name box sits where Find is; the game's own rename call does the rest,
+-- so it shows in the game's menus too and works for guests in co-op
+function MX.startRename(it)
+  if not it or (it.kind ~= "rack" and it.kind ~= "util") then return false end
+  MX.mode = "view"; MX.tool = nil
+  pcall(MX.closePie)
+  local cur = it.kind == "rack" and textOf(safe(function() return it.a.CustomRackName end)) or textOf(safe(function() return it.a.CustomName end))
+  MX.renaming = { it = it, text = cur or (it.name or itemName(it) or ""), was = it.name or itemName(it) }
+  MX.searching = true
+  map.rebuildTop = true
+  toast("Empty name puts the game's own name back", 6)
+  return true
+end
+function MX.applyRename()
+  local r = MX.renaming
+  MX.renaming = nil; MX.searching = false; map.rebuildTop = true
+  if not r then return end
+  if not MX.refresh(r.it) then toast("That one is gone", 2, 0, 0, "Warning"); return end
+  local name = (r.text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  local pc = localController()
+  local fn = r.it.kind == "rack" and "ServerRenameRack" or "ServerRenameMachine"
+  local ok = pc ~= nil and pcall(function() pc[fn](pc, r.it.a, name) end)
+  log(string.format("rename %s via %s: %s", tostring(r.it.key), fn, tostring(ok)), "rename")
+  if not ok then toast("Couldn't rename it", 2, 0, 0, "Warning"); return end
+  r.it.name = nil
+  later(300, function() r.it.name = nil; map.needScan = true; map.layoutDirty = true end)
+  toast(name ~= "" and ("Renamed to " .. name) or "Name reset", 1, 0, 0, "Check")
+end
 function MX.typeChar(ch)
+  if MX.renaming then
+    local r = MX.renaming
+    if ch == "\b" then r.text = r.text:sub(1, -2)
+    else
+      local pc = localController()
+      if ch:match("%a") and pc and (MX.down(pc, "LeftShift") or MX.down(pc, "RightShift")) then ch = ch:upper() end
+      r.text = (r.text .. ch):sub(1, 32)
+    end
+    map.rebuildTop = true
+    return
+  end
   if MX.mode == "view" then
     if ch == "\b" then MX.find = (MX.find or ""):sub(1, -2) else MX.find = ((MX.find or "") .. ch):sub(1, 30) end
     MX.findIdx = 0
@@ -2846,13 +2958,13 @@ function MX.drawBar()
     do
       local ox = cx + lw + 28
       caption("Overlay", ox, y + pad - 2)
-      local function ovb(n, label) return { tip = ({ [0] = "No overlay", "Power load on each machine", "Cooling load on each machine", "What each rack earns" })[n], text = label, on = (cfg.mapOverlay or 0) == n, fn = function()
+      local function ovb(n, label) return { tip = ({ [0] = "No overlay", "Power load on each machine", "Cooling load on each machine", "What each rack earns", "Liquid cooling: coolant plants, manifolds and the racks they feed" })[n], text = label, on = (cfg.mapOverlay or 0) == n, fn = function()
         cfg.mapOverlay = ((cfg.mapOverlay or 0) == n and n ~= 0) and 0 or n; saveConfig(); map.rebuildTop = true; map.layoutDirty = true
         for _, mk in ipairs(map.markers or {}) do mk.color = nil end
         for _, it in ipairs(map.items or {}) do it._ov = nil end
         map.needScan = true
       end } end
-      local ovw = seg({ ovb(0, "Off"), ovb(1, "Power"), ovb(2, "Cooling"), ovb(3, "Profit") }, ox, cy1, ctl)
+      local ovw = seg({ ovb(0, "Off"), ovb(1, "Power"), ovb(2, "Cooling"), ovb(3, "Profit"), ovb(4, "Coolant") }, ox, cy1, ctl)
       -- the floor switch lives on the top row, after the overlays, where there's room for it
       if MX.sfPlace() then
         local items = { { text = "Ground", tip = "Ground floor  ·  Page Down", on = (MX.floor or 1) == 1, fn = function() MX.setFloor(1) end },
@@ -2893,14 +3005,23 @@ function MX.drawBar()
     local tw2 = seg(tl, cx, cy2, ctl)
     do
       local fx = cx + tw2 + 28
-      caption("Find", fx, cy2 - 18)
       local fw, fh = 230, ctl
+      if MX.renaming and not MX.searching then MX.renaming = nil end -- clicked away: drop it
+      if MX.renaming then
+        local r = MX.renaming
+        caption("Rename " .. tostring(r.was or ""):sub(1, 24), fx, cy2 - 18)
+        MX.inputBox(ui, G, hits, { x = fx, y = cy2, w = fw, h = fh, text = r.text, placeholder = "New name", focus = true,
+          onFocus = function() MX.searching = true; map.rebuildTop = true end,
+          onClear = function() r.text = ""; MX.searching = true; map.rebuildTop = true end })
+      else
+      caption("Find", fx, cy2 - 18)
       local q = MX.find or ""
       local n = q ~= "" and #MX.findMatches() or nil
       MX.inputBox(ui, G, hits, { x = fx, y = cy2, w = fw, h = fh, text = q, placeholder = "Find a machine", focus = MX.searching and MX.mode == "view",
         count = n and (n == 0 and "none" or ((math.max(1, MX.findIdx or 1)) .. "/" .. n)), bad = n == 0,
         onFocus = function() MX.searching = true; map.rebuildTop = true end,
         onClear = function() MX.find = ""; MX.findIdx = 0; MX.searching = false; map.rebuildTop = true end })
+      end
       local pw = math.ceil(K.width("Next problem", K.t.smallT) + K.t.smallT * 1.35 + 36)
       K.button(ui, { tag = "bar", group = G, x = fx + fw + 10, y = cy2, w = pw, h = ctl, text = "Next problem", icon = { "Warning", "Error", "Alert" }, tip = "Jump to the next machine with a problem",
         kind = K.SECONDARY, size = K.t.smallT, hits = hits, fn = function() MX.nextProblem() end })
@@ -2912,7 +3033,8 @@ function MX.drawBar()
           { text = "Upper", tip = "Upper floor  ·  Page Up", on = MX.floor == 2, fn = function() MX.setFloor(2) end } }, fx2, cy2, ctl)
       end
     end
-    if MX.moving then hintRow({ { "LMB", "Put it here" }, { "R", "Turn" }, { "RMB", "Cancel" }, { "Esc", "Cancel" } }) elseif MX.searching then hintRow({ { "Type", "Find" }, { "Enter", "Next match" }, { "Backspace", "Delete" }, { "Esc", "Stop typing" } }) else
+    if MX.moving then hintRow({ { "LMB", "Put it here" }, { "R", "Turn" }, { "RMB", "Cancel" }, { "Esc", "Cancel" } }) elseif MX.renaming then hintRow({ { "Type", "New name" }, { "Shift", "Capitals" }, { "Enter", "Save" }, { "Esc", "Cancel" } })
+    elseif MX.searching then hintRow({ { "Type", "Find" }, { "Enter", "Next match" }, { "Backspace", "Delete" }, { "Esc", "Stop typing" } }) else
     hintRow({ { "LMB", "Select" }, { "RMB", "Turn" }, { "Wheel", "Zoom" }, { "WASD", "Move" }, { MX.KEYCHOICES[cfg.keyBuild or 3], "Build" }, { "Esc", "Close" } })
     end
   elseif MX.mode == "settings" then
@@ -3184,6 +3306,7 @@ MX.PIE_ICONS = {
   { "turn on", { "Power", "Bolt" } }, { "turn off", { "PowerOff", "Power", "Bolt" } }, { "fix", { "Repair", "Wrench", "Build" } },
   { "repair", { "Repair", "Wrench", "Build" } }, { "mode", { "Swap", "Mode", "Tune" } }, { "mining", { "Mining", "Diamond" } },
   { "cloud", { "Cloud" } }, { "project", { "Projects", "Folder", "Work" } }, { "paint", { "Paint", "Brush" } },
+  { "rename", { "Edit", "edit", "drive_file_rename_outline", "Label", "Description" } },
 }
 function MX.pieIcon(label)
   local l = label:lower()
@@ -3966,6 +4089,7 @@ end
 bind({ Key.BACKSPACE }, function() if mode() == "type" then MX.lastBs = os.clock(); MX.typeChar("\b") end end)
 bind(KEYS.Back, function()
   if MX.keyCap then MX.keyCap = nil; map.rebuildTop = true; return end
+  if MX.renaming and not (MX.lastBs and os.clock() - MX.lastBs < 0.2) then MX.renaming = nil; MX.searching = false; map.rebuildTop = true; return end
   if mode() == "type" or (MX.lastBs and os.clock() - MX.lastBs < 0.2) then
     -- Backspace only deletes letters; Esc leaves the search box
     if MX.lastBs and os.clock() - MX.lastBs < 0.2 then return end
@@ -4033,6 +4157,7 @@ for i, name in ipairs({ "ZERO","ONE","TWO","THREE","FOUR","FIVE","SIX","SEVEN","
 end
 bind({ Key.SPACE }, function() if mode() == "type" then MX.typeChar(" ") end end)
 bind({ Key.RETURN }, function()
+  if map.open and MX.renaming then MX.applyRename(); return end
   if map.open and MX.mode == "view" and (MX.find or "") ~= "" then MX.findGo(1) end
   if mode() == "type" then MX.searching = false; map.rebuildTop = true end
 end)
@@ -4719,6 +4844,29 @@ function MX.ov(it)
         c = load > 0.95 and S.bad or (load > 0.75 and S.warn or S.ok)
       end
     end
+  elseif mode == 4 then
+    -- liquid cooling: racks from the game's liquid tier up, and the coolant chain feeding them
+    local cs = MX.coolSettings()
+    if it.kind == "rack" then
+      local tier = safe(function() return it.a.RackTier end)
+      if type(tier) == "number" and tier >= cs.liquidFrom and rt and rt.st and rt.st ~= 0 then
+        local cf = safe(function() return it.a.Runtime.CoolingFactor end)
+        local cause = safe(function() return it.a.Runtime.RackCoolingCause end)
+        if cause == 11 then t, c = "Loop fouled", S.bad
+        elseif type(cf) == "number" then
+          local v = math.max(0, math.min(1, cf))
+          t = string.format("Liquid · %d%% cooled", math.floor(v * 100 + 0.5)); c = grade(v)
+        else t, c = "Liquid", S.ok end
+      end
+    elseif MX.isCoolant(it.a) then
+      local h, why = MX.health(it)
+      local lv = safe(function() return it.a.Repair.State.Level end)
+      local racks = tonumber(safe(function() return it.a.Runtime.RacksBehind end)) or tonumber(safe(function() return it.a.Runtime.Consumers end)) or 0
+      if h == "bad" or h == "warn" then t, c = why, (h == "bad" and S.bad or S.warn)
+      elseif type(lv) == "number" and lv > 0 then
+        t = string.format("Coolant %d%%", math.floor(math.min(1, lv / cs.normal) * 100 + 0.5)) .. (racks > 0 and ("  ·  " .. racks .. " racks") or ""); c = S.ok
+      else t = racks > 0 and (racks .. (racks == 1 and " rack" or " racks")) or "Coolant"; c = S.ok end
+    end
   elseif mode == 3 then
     if rt then
       local tok, cost = rt.tok or 0, rt.cost or 0
@@ -5050,7 +5198,47 @@ end
 -- drawing only uses the cached values
 MX.healthNow = MX.health
 MX.ovNow = MX.ov
+-- coolant links for the overlay: each liquid rack to what feeds it, each coolant machine to its input
+function MX.coolLinks(items)
+  local byKey, out = {}, {}
+  for _, it in ipairs(items) do if it.key then byKey[it.key] = it end end
+  local cs = MX.coolSettings()
+  local function link(from, src)
+    if #out >= 160 or src == nil or not valid(src) then return end
+    local to = byKey[okey(src)]
+    if to and to ~= from then out[#out + 1] = { from, to } end
+  end
+  for _, it in ipairs(items) do
+    if it.kind == "rack" then
+      local tier = safe(function() return it.a.RackTier end)
+      if type(tier) == "number" and tier >= cs.liquidFrom then link(it, safe(function() return it.a.CoolingSource end)) end
+    elseif it.kind ~= "other" and MX.isCoolant(it.a) then
+      link(it, safe(function() return it.a.InputSource end))
+      local ins = safe(function() local c = it.a.Inputs; if valid(c) then return c end end)
+      if ins then safe(function() ins.States:ForEach(function(_, e) link(it, safe(function() return e:get().Source end)) end) end) end
+    end
+  end
+  return out
+end
+MX.everyFrame("coolant links", function()
+  local want = map.open and (cfg.mapOverlay or 0) == 4 and MX.links or nil
+  local n = 0
+  if want then
+    local col = alpha(S.accent, 0.55)
+    for _, l in ipairs(want) do
+      local a, b = l[1], l[2]
+      if a.x and b.x and MX.onFloor(a.z) and MX.onFloor(b.z) then
+        local ax, ay = project({ X = a.x, Y = a.y, Z = a.z or 0 })
+        local bx, by = project({ X = b.x, Y = b.y, Z = b.z or 0 })
+        if ax and bx then n = n + 1; MX.lineW("cl" .. n, ax, ay, bx, by, col) end
+      end
+    end
+  end
+  for i = n + 1, MX.linksShown or 0 do MX.lineW("cl" .. i) end
+  MX.linksShown = n
+end)
 function MX.scanExtras(items)
+  MX.links = (cfg.mapOverlay or 0) == 4 and MX.coolLinks(items) or nil
   local ovOn = (cfg.mapOverlay or 0) > 0
   for _, it in ipairs(items) do
     local ok, h, why = pcall(MX.healthNow, it)
