@@ -6,7 +6,7 @@ Unofficial fan mod, not made by or affiliated with the devs.
 
 https://github.com/user-attachments/assets/afda8fdb-47a6-4cf9-aa1a-3b0bfd1228ac
 
-Download the latest zip from [Releases](../../releases).
+**[Download](../../releases/latest)** · **[Report a bug](https://github.com/rzrMC/BuildModePlus/issues/new?template=bug_report.yml)** · **[Suggest something](https://github.com/rzrMC/BuildModePlus/issues/new?template=feature_request.yml)** · [Changelog](CHANGELOG.md)
 
 ## What's in it
 
@@ -97,11 +97,33 @@ The mouse cursor is also showing the whole time the map is open, same as any men
 
 Delete the `BuildModePlus` folder. Anything you built or sold with it stays like you did it by hand.
 
-## Bugs
+## Found a bug?
 
-Logs are in `BuildModePlus\out\`. If something breaks, send me `session.log`, and `blackbox_prev.txt` too if the game crashed (it has the last few seconds of what the mod was doing).
+**[Report it here](https://github.com/rzrMC/BuildModePlus/issues/new?template=bug_report.yml)**. It's a short form, and it asks for everything I need. You can also post in the Build Mode+ thread on the game's Discord (#mod-showcase).
 
-Known issues:
+First check it's really Build Mode+: if it still happens with all mods off, it's a game bug, and those go to the game's own #bug-reports.
+
+### The log files
+
+Build Mode+ keeps logs in its `out` folder:
+
+- `ue4ss\Mods\BuildModePlus\out\` if you installed it by hand
+- `DCTMods\BuildModePlus\out\` if you installed it with the ModRack launcher
+
+(In Steam: right-click the game > Manage > Browse local files, then go from there.)
+
+| File | What's in it | Send it when |
+|---|---|---|
+| `session.log` | What the mod did this session: version, what it found in your game, anything that went wrong | Always |
+| `session_prev.log` | The same, from the time before | You restarted the game since the bug |
+| `blackbox_prev.txt` | The last few seconds of what the mod was doing before the game closed | The game crashed |
+| `crash_latest.txt` | A crash report the mod writes on the next start: the game's error, plus the black box and the log | The game crashed |
+| `errors.log` | Every warning and error, kept across sessions | Only if I ask |
+
+Just drag them into the bug form. There's nothing personal in them: no Windows username, no Steam ID, only what the mod did. The black box is the "Crash recorder" in Settings. Leave it on, it's what makes crashes fixable.
+
+### Known issues
+
 - A few thin cable trays from the ceiling can still show in the upper floor view.
 - Shelves, cable trays and other things that hang on walls or ceilings aren't in the map's build menu. Place those with the game's own build menu.
 - Big game updates might break something until I update it. The mod checks on startup and tells you if any game functions it uses changed.
