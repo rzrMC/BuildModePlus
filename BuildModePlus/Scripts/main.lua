@@ -7,7 +7,7 @@
   works with DCT Second Floor if it's installed.
 ]]
 local MOD_NAME, TITLE = "BuildModePlus", "Build Mode+"
-local VERSION = "1.5.1"
+local VERSION = "1.5.2"
 -- the DCT ModKit (what the ModRack launcher installs) runs us from DCTMods\BuildModePlus and hands us a DCT table.
 -- without it we're a plain UE4SS mod in ue4ss\Mods\BuildModePlus. the game's working folder is Win64 either way
 local KIT = type(DCT) == "table" and type(DCT.mod) == "table" and DCT or nil
@@ -57,10 +57,15 @@ local DEFAULTS = {
   uiSounds = true, uiBlur = true,
   blackBox = true, verbose = false,
   tipsShown = false,
+  launcherSeen = "",                -- the launcher settings we last took over, see MX.LAUNCHER
 }
 
 -- logging and settings ----------------------------------------
 local MX = { debugClicks = false }
+-- keys the map and build keys can be (cfg.keyMap / cfg.keyBuild are an index into this)
+MX.KEYCHOICES = { "M", "N", "B", "G", "H", "J", "K", "L", "U", "I", "O", "P", "F4",
+  "A", "C", "D", "E", "F", "Q", "R", "S", "T", "V", "W", "X", "Y", "Z",
+  "F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12" }
 -- logs go to Mods/BuildModePlus/out/
 --   session.log, session_prev.log   this run and the one before
 --   errors.log                       warnings + errors from every run
@@ -132,7 +137,110 @@ local mapOpenFlag = false
 
 local cfg = {}
 for k, v in pairs(DEFAULTS) do cfg[k] = v end
+-- settings the ModRack launcher shows (listed in mod.json). it writes them to config.json, we keep config.txt.
+-- both stay in step: a change in the launcher is taken over at the next start, a change on the map is written
+-- back to config.json so the launcher shows it. only when the ModKit runs us, launcher installs live there
+MX.LAUNCHER = {
+  { "map_key", "keyMap", "key" }, { "build_key", "keyBuild", "key" },
+  { "camera", "mapTilt", "pick", { "top_down", "angled" } }, { "hide_hud", "mapHideHud", "bool" },
+  { "snap_guides", "snapGuides", "bool" }, { "paste_preview", "paste3D", "flag", { "3d", "outline" } },
+  { "bulldozer", "dozeConfirm", "flag", { "click_twice", "instant" } }, { "money_box", "moneyBox", "bool" },
+  { "pan_speed", "panSpeed", "pick", { "slow", "normal", "fast" } }, { "zoom_speed", "zoomSpeed", "pick", { "slow", "normal", "fast" } },
+  { "locked_items", "showLocked", "flag", { "show", "hide" } }, { "crash_recorder", "blackBox", "bool" },
+}
+-- cfg value -> json value, and back (nil when the value makes no sense)
+function MX.toLauncher(e, v)
+  if e[3] == "key" then return MX.KEYCHOICES and MX.KEYCHOICES[v] or nil
+  elseif e[3] == "pick" then return e[4][v]
+  elseif e[3] == "flag" then return v and e[4][1] or e[4][2] end
+  return v == true
+end
+function MX.fromLauncher(e, v)
+  if e[3] == "key" then
+    if type(v) ~= "string" or not MX.KEYCHOICES then return nil end
+    for i, k in ipairs(MX.KEYCHOICES) do if k == v:upper() then return i end end
+  elseif e[3] == "pick" then
+    for i, o in ipairs(e[4]) do if o == v then return i end end
+  elseif e[3] == "flag" then
+    if v == e[4][1] then return true elseif v == e[4][2] then return false end
+  elseif type(v) == "boolean" then return v end
+  return nil
+end
+-- config.json is flat and small: "key": "text" / number / true / false
+function MX.readLauncher(text)
+  local out = {}
+  text = text:gsub('"_kept"%s*:%s*%b{}', "")   -- our own copy of the files never counts as a setting
+  for _, e in ipairs(MX.LAUNCHER) do
+    local raw = text:match('"' .. e[1] .. '"%s*:%s*("[^"]*")') or text:match('"' .. e[1] .. '"%s*:%s*([%w%.%-]+)')
+    if raw then
+      if raw:sub(1, 1) == '"' then out[e[1]] = raw:sub(2, -2)
+      elseif raw == "true" or raw == "false" then out[e[1]] = (raw == "true")
+      else out[e[1]] = tonumber(raw) end
+    end
+  end
+  return out
+end
+function MX.launcherPrint(t)
+  local parts = {}
+  for _, e in ipairs(MX.LAUNCHER) do if t[e[1]] ~= nil then parts[#parts + 1] = e[1] .. ":" .. tostring(t[e[1]]) end end
+  return table.concat(parts, ",")
+end
+-- the launcher keeps only config.json when it updates a mod: the rest of the folder is replaced. so config.json also
+-- carries a copy of our own files under "_kept" (the launcher leaves keys it doesn't know alone), and after an
+-- update they're put back. without this every launcher update reset the map settings, recent items and favourites
+MX.KEPT = { "config.txt", "recent.txt", "favourites.txt" }
+function MX.jsonQuote(t)
+  return '"' .. t:gsub('[%c"\\]', function(c)
+    if c == '"' then return '\\"' elseif c == "\\" then return "\\\\" elseif c == "\n" then return "\\n"
+    elseif c == "\r" then return "\\r" elseif c == "\t" then return "\\t" end
+    return string.format("\\u%04x", c:byte())
+  end) .. '"'
+end
+-- the text of "key": "..." in json, unescaped; nil if it isn't there
+function MX.jsonText(json, key)
+  local i = json:find('"' .. key .. '"%s*:%s*"')
+  if not i then return nil end
+  i = json:find('"', json:find(":", i + #key + 2, true), true) + 1
+  local out = {}
+  while i <= #json do
+    local c = json:sub(i, i)
+    if c == '"' then return table.concat(out) end
+    if c == "\\" then
+      local n = json:sub(i + 1, i + 1)
+      if n == "u" then out[#out + 1] = utf8.char(tonumber(json:sub(i + 2, i + 5), 16) or 63); i = i + 6
+      else out[#out + 1] = ({ n = "\n", r = "\r", t = "\t", b = "\b", f = "\f" })[n] or n; i = i + 2 end
+    else out[#out + 1] = c; i = i + 1 end
+  end
+  return nil
+end
+local function writeLauncher()
+  local lines = {}
+  for _, e in ipairs(MX.LAUNCHER) do
+    local v = MX.toLauncher(e, cfg[e[2]])
+    if v ~= nil then lines[#lines + 1] = '  "' .. e[1] .. '": ' .. (type(v) == "string" and ('"' .. v .. '"') or tostring(v)) end
+  end
+  local kept = {}
+  for _, name in ipairs(MX.KEPT) do
+    local f = io.open(DIR .. name, "r")
+    if f then
+      local t = f:read("a") or ""; f:close()
+      kept[#kept + 1] = '    "' .. name:gsub("%.", "_") .. '": ' .. MX.jsonQuote(t)
+    end
+  end
+  lines[#lines + 1] = '  "_kept": {\n' .. table.concat(kept, ",\n") .. "\n  }"
+  local f = io.open(DIR .. "config.json", "w")
+  if not f then return false end
+  f:write("{\n", table.concat(lines, ",\n"), "\n}\n"); f:close()
+  return true
+end
+-- called after any of our own files changed
+function MX.keepFiles() if KIT then pcall(writeLauncher) end end
 local function saveConfig()
+  if KIT then
+    local vals = {}
+    for _, e in ipairs(MX.LAUNCHER) do vals[e[1]] = MX.toLauncher(e, cfg[e[2]]) end
+    cfg.launcherSeen = MX.launcherPrint(vals)
+  end
   local f = io.open(DIR .. "config.txt", "w")
   if not f then log("could not save config"); return end
   f:write("# Build Mode+ settings. Easier to change from the Settings tab on the map.\n")
@@ -144,6 +252,7 @@ local function saveConfig()
     f:write(k, "=", type(v) == "boolean" and (v and "true" or "false") or tostring(v), "\n")
   end
   f:close()
+  MX.keepFiles()
 end
 local function loadConfig()
   local f = io.open(DIR .. "config.txt", "r")
@@ -152,6 +261,7 @@ local function loadConfig()
     local k, v = line:match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
     if k and DEFAULTS[k] ~= nil then
       if type(DEFAULTS[k]) == "boolean" then cfg[k] = (v == "true")
+      elseif type(DEFAULTS[k]) == "string" then cfg[k] = v
       else cfg[k] = tonumber(v) or DEFAULTS[k] end
     end
   end
@@ -160,8 +270,54 @@ local function loadConfig()
   int("keyMap", 1, 38); int("keyBuild", 1, 38); int("mapTilt", 1, 2)
   int("panSpeed", 1, 3); int("zoomSpeed", 1, 3)
 end
+-- after a launcher update only config.json is left: put our files back from its copy
+function MX.restoreKept()
+  if not KIT then return end
+  local f = io.open(DIR .. "config.txt", "r")
+  if f then f:close(); return end
+  local j = io.open(DIR .. "config.json", "r")
+  if not j then return end
+  local json = j:read("a") or ""; j:close()
+  local back = {}
+  for _, name in ipairs(MX.KEPT) do
+    local t = MX.jsonText(json, name:gsub("%.", "_"))
+    local w = t and io.open(DIR .. name, "w")
+    if w then w:write(t); w:close(); back[#back + 1] = name end
+  end
+  if #back > 0 then log("brought back after an update: " .. table.concat(back, ", ")) end
+end
+pcall(MX.restoreKept)
 loadConfig()
 MX.L.level = cfg.verbose and 1 or 2
+-- take over what was changed in the launcher since we last looked
+function MX.launcherSync()
+  if not KIT then return end
+  local f = io.open(DIR .. "config.json", "r")
+  if not f then saveConfig(); return end              -- no file yet: write ours, so the launcher shows what's set
+  local text = f:read("a") or ""; f:close()
+  local got = MX.readLauncher(text)
+  local fp = MX.launcherPrint(got)
+  if fp == cfg.launcherSeen then return end
+  local first, n, bad = cfg.launcherSeen == "", 0, {}
+  local before = { keyMap = cfg.keyMap, keyBuild = cfg.keyBuild }
+  for _, e in ipairs(MX.LAUNCHER) do
+    if got[e[1]] ~= nil then
+      local v = MX.fromLauncher(e, got[e[1]])
+      if v == nil then bad[#bad + 1] = e[1] .. "=" .. tostring(got[e[1]])
+      -- the first time, only what differs from the defaults: an untouched config.json shouldn't undo the map's settings
+      elseif v ~= cfg[e[2]] and (not first or v ~= DEFAULTS[e[2]]) then cfg[e[2]] = v; n = n + 1 end
+    end
+  end
+  -- the same key for both: keep the one that was there before
+  if cfg.keyMap == cfg.keyBuild then
+    if cfg.keyBuild ~= before.keyBuild then cfg.keyBuild = before.keyBuild else cfg.keyMap = before.keyMap end
+    if cfg.keyMap == cfg.keyBuild then cfg.keyBuild = cfg.keyMap == 3 and 1 or 3 end
+    bad[#bad + 1] = "the same key for map and build"
+  end
+  saveConfig()
+  log("launcher settings: took over " .. n .. (#bad > 0 and ("; can't use " .. table.concat(bad, ", ")) or ""))
+end
+pcall(MX.launcherSync)
 
 -- game helpers ------------------------------------------------
 local function gameState()
@@ -1859,6 +2015,23 @@ function MX.fitLines(name, w, size)
   end
   return { trunc(name, sz) }, sz
 end
+-- parts in a rack, counted the way the game counts them when a full rack is sold: its build records, right now.
+-- the 2 s scan can be a step behind (a part just added or taken out), and then the game refuses the sale.
+-- same way as DCT.remove in DCT ModKit 0.8.7. nil when the build records can't be read
+function MX.partsInRack(rack)
+  local mgr = safe(function() return FindFirstOf("BaquBuildManager") end)
+  if not valid(mgr) then return nil end
+  local key, n, read = okey(rack), 0, false
+  eachStruct(safe(function() return mgr.Placed end), function(p)
+    read = true
+    local a = safe(function() return p.Actor end)
+    if a ~= nil and valid(a) and safe(function() return a:IsA(StaticFindObject("/Script/AITycoon.DCTHardwareModule")) end) then
+      local r = safe(function() return a.Rack end)
+      if r ~= nil and valid(r) and okey(r) == key then n = n + 1 end
+    end
+  end)
+  return read and n or nil
+end
 function MX.sell(it)
   if not hostOnly() then return false end
   if MX.armedSell ~= it then
@@ -1868,7 +2041,9 @@ function MX.sell(it)
   local pc = localController(); if not pc then return false end
   local ok
   if it.kind == "rack" then
-    ok = MX.farReach(function() pc:ServerSellRackWithContents(it.a, (it.parts and it.parts.n) or 0) end)
+    local n = MX.partsInRack(it.a) or (it.parts and it.parts.n) or 0
+    if it.parts and it.parts.n ~= n then log("sell " .. it.key .. ": " .. n .. " parts now, the map had " .. it.parts.n) end
+    ok = MX.farReach(function() pc:ServerSellRackWithContents(it.a, n) end)
   else
     local b = safe(function() return pc.Builder end)
     ok = valid(b) and pcall(function() b:ServerRequestRemove(it.a) end)
@@ -4229,9 +4404,6 @@ bind({ Key.RETURN }, function()
   if map.open and MX.mode == "view" and (MX.find or "") ~= "" then MX.findGo(1) end
   if mode() == "type" then MX.searching = false; map.rebuildTop = true end
 end)
-MX.KEYCHOICES = { "M", "N", "B", "G", "H", "J", "K", "L", "U", "I", "O", "P", "F4",
-  "A", "C", "D", "E", "F", "Q", "R", "S", "T", "V", "W", "X", "Y", "Z",
-  "F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12" }
 -- a mouse cursor means some menu has the keys: the game's own, another mod's window, a chat box.
 -- every DCT mod goes by this, so we do too
 -- it goes by the frame before the key: the game opens its own menu off the same press (B is its build key),
@@ -4442,6 +4614,7 @@ end
 function MX.saveRecent()
   local f = io.open(DIR .. "recent.txt", "w")
   if f then for _, n in ipairs(MX.recent) do f:write(n, "\n") end; f:close() end
+  MX.keepFiles()
 end
 MX.redo = MX.redo or {}
 function MX.money() return tonumber(call(gameState() or {}, "GetCompanyMoney")) end
@@ -4716,6 +4889,7 @@ function MX.toggleFav(name)
   MX.favs[name] = not MX.favs[name] or nil
   local f = io.open(DIR .. "favourites.txt", "w")
   if f then for n in pairs(MX.favs) do f:write(n, "\n") end; f:close() end
+  MX.keepFiles()
   if not next(MX.favs) and MX.catNames and MX.catNames[MX.buildCat] == "Favourites" then MX.buildCat = 1; MX.buildCatName = nil end
   map.rebuildTop = true
 end
