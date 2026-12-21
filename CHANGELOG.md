@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.2
+- Settings in the ModRack launcher: map and build keys, how the map opens, the game HUD, snap guides, paste preview, bulldozer, money box, pan and zoom speed, locked items and the crash recorder. They're the same settings as the map's Settings tab, and the two stay in step: change one in the launcher and it's there next time you start the game, change one on the map and the launcher shows it
+- The launcher's key list has a few keys the map can't use (numbers, arrows, numpad). Those get left alone, and the log says so
+- Launcher updates no longer reset Build Mode+. The launcher only keeps a mod's config.json when it updates it, so your map settings, recent items and favourites were wiped every time. Build Mode+ now keeps a copy of them in config.json and puts them back after an update
+- mod.json says co-op is still being tested, so the launcher's My mods page shows it too
+- Checked against DCT ModKit 0.8.7 and 0.8.8. Selling a full rack now counts its parts from the game's own build list at the moment you sell, the same way the ModKit's new `DCT.remove` does. Before, the count came from the map's last scan, and if you'd just added or taken out a part, the game could refuse the sale
+
 ## 1.5.1
 - Works with [Floor Tiles](https://github.com/EvilGnome93/DCT-FloorTiles). Tested together in game: the tiles show on the map, building and selling from the map works on top of them, and T in the map only tilts the view
 - Settings warns you when one of your keys is Floor Tiles' tile key (it reads the key you set in Floor Tiles too)
