@@ -1,10 +1,214 @@
 {
   "id": "BuildModePlus",
   "name": "Build Mode+",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "author": "users",
   "description": "Top-down map and build mode. See your whole hall, click machines to upgrade, move or sell them, and build, copy, paste and bulldoze from the map.",
   "main": "Scripts/main.lua",
   "min_modkit": "0.5.0",
-  "multiplayer": "any"
+  "multiplayer": "any",
+  "coop": "testing",
+  "settings": [
+    {
+      "key": "map_key",
+      "type": "key",
+      "default": "M",
+      "label": {
+        "en": "Map key"
+      },
+      "help": {
+        "en": "Opens and closes the map. Letters and F-keys only."
+      }
+    },
+    {
+      "key": "build_key",
+      "type": "key",
+      "default": "B",
+      "label": {
+        "en": "Build key"
+      },
+      "help": {
+        "en": "Opens the map straight in Build. Letters and F-keys only."
+      }
+    },
+    {
+      "key": "camera",
+      "type": "choice",
+      "default": "top_down",
+      "label": {
+        "en": "Map opens"
+      },
+      "options": [
+        {
+          "value": "top_down",
+          "label": {
+            "en": "Top-down"
+          }
+        },
+        {
+          "value": "angled",
+          "label": {
+            "en": "Angled"
+          }
+        }
+      ]
+    },
+    {
+      "key": "hide_hud",
+      "type": "bool",
+      "default": true,
+      "label": {
+        "en": "Hide the game's HUD while the map is open"
+      }
+    },
+    {
+      "key": "snap_guides",
+      "type": "bool",
+      "default": true,
+      "label": {
+        "en": "Snap guides when you place something"
+      }
+    },
+    {
+      "key": "paste_preview",
+      "type": "choice",
+      "default": "3d",
+      "label": {
+        "en": "Paste preview"
+      },
+      "options": [
+        {
+          "value": "3d",
+          "label": {
+            "en": "3D models"
+          }
+        },
+        {
+          "value": "outline",
+          "label": {
+            "en": "Outline only (faster)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "bulldozer",
+      "type": "choice",
+      "default": "click_twice",
+      "label": {
+        "en": "Bulldozer"
+      },
+      "options": [
+        {
+          "value": "click_twice",
+          "label": {
+            "en": "Click twice to sell"
+          }
+        },
+        {
+          "value": "instant",
+          "label": {
+            "en": "Sell on the first click"
+          }
+        }
+      ]
+    },
+    {
+      "key": "money_box",
+      "type": "bool",
+      "default": true,
+      "label": {
+        "en": "Show your money on the map"
+      }
+    },
+    {
+      "key": "pan_speed",
+      "type": "choice",
+      "default": "normal",
+      "label": {
+        "en": "Pan speed"
+      },
+      "options": [
+        {
+          "value": "slow",
+          "label": {
+            "en": "Slow"
+          }
+        },
+        {
+          "value": "normal",
+          "label": {
+            "en": "Normal"
+          }
+        },
+        {
+          "value": "fast",
+          "label": {
+            "en": "Fast"
+          }
+        }
+      ]
+    },
+    {
+      "key": "zoom_speed",
+      "type": "choice",
+      "default": "normal",
+      "label": {
+        "en": "Zoom speed"
+      },
+      "options": [
+        {
+          "value": "slow",
+          "label": {
+            "en": "Slow"
+          }
+        },
+        {
+          "value": "normal",
+          "label": {
+            "en": "Normal"
+          }
+        },
+        {
+          "value": "fast",
+          "label": {
+            "en": "Fast"
+          }
+        }
+      ]
+    },
+    {
+      "key": "locked_items",
+      "type": "choice",
+      "default": "show",
+      "label": {
+        "en": "Items you haven't unlocked yet"
+      },
+      "options": [
+        {
+          "value": "show",
+          "label": {
+            "en": "Show them greyed out"
+          }
+        },
+        {
+          "value": "hide",
+          "label": {
+            "en": "Hide them"
+          }
+        }
+      ]
+    },
+    {
+      "key": "crash_recorder",
+      "type": "bool",
+      "default": true,
+      "label": {
+        "en": "Crash recorder"
+      },
+      "help": {
+        "en": "Notes the last things the mod did, so a crash report says what happened. Stays in the mod's out folder."
+      }
+    }
+  ]
 }

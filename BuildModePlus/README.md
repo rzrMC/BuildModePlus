@@ -47,8 +47,9 @@ Build Mode+ tries to stay out of the way of everything else:
 - While the map is open the mouse cursor is showing, which is what other mods check before reacting to their keys. And it works the other way round too: the map won't pop open while you're typing in a chat box or another mod's window
 - Keys are read on the game thread, not through UE4SS key binds, which have crashed games when lots of mods hook things at once
 - Settings warns you when a key you pick is used by another mod you have installed (the popular ones, anyway)
+- If you installed it with the ModRack launcher, the main settings show up there too. Change them in the launcher or in the map's Settings tab, either way works, and they stay in step
 
-Tested in game next to: DCT ModKit 0.8.5, Floor Tiles, Second Floor, Area Extension, Better Transformers, Build Limit, MultiMove, DCT Chat and Ceiling Shelf.
+Tested in game next to: DCT ModKit 0.8.8, Floor Tiles, Second Floor, Area Extension, Better Transformers, Build Limit, MultiMove, DCT Chat and Ceiling Shelf.
 
 **Floor Tiles:** works as-is with EvilGnome93's [DCT Floor Tiles](https://github.com/EvilGnome93/DCT-FloorTiles). The tiles show on the map, and you can build on them from the map like on any floor. Pressing T in the map only tilts the view and won't lift a tile. If one of your Build Mode+ keys is the same as Floor Tiles' tile key, Settings tells you.
 
