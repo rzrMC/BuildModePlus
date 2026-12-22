@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for taking the time. The more of this you fill in, the faster I can fix it.
-        Your logs are in the mod's `out` folder (see the README's "Found a bug?" part for where that is). They only record what the mod did, nothing personal.
+        Easiest: press **Ctrl+Shift+F5** in the game (or on the map). That saves `report.txt` in the mod's `out` folder with everything I need in one file, including the logs of my other mods if you run them. See the README's "Found a bug?" part for where the folder is. It only records what the mods did, nothing personal.
 
   - type: textarea
     id: what
@@ -94,7 +94,7 @@ body:
     attributes:
       label: Log files
       description: |
-        Drag the files into this box. Always `session.log` (or `session_prev.log` if you already restarted the game).
+        Drag the files into this box. Best is `report.txt` (Ctrl+Shift+F5 in game). Otherwise `session.log` (or `session_prev.log` if you already restarted the game).
         If the game crashed, also `blackbox_prev.txt` and `crash_latest.txt`.
       placeholder: Drop the files here
     validations:
