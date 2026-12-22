@@ -6,7 +6,7 @@ Unofficial fan mod, not made by or affiliated with the devs.
 
 https://github.com/user-attachments/assets/afda8fdb-47a6-4cf9-aa1a-3b0bfd1228ac
 
-**[Download](../../releases/latest)** · **[Report a bug](https://github.com/rzrMC/BuildModePlus/issues/new?template=bug_report.yml)** · **[Suggest something](https://github.com/rzrMC/BuildModePlus/issues/new?template=feature_request.yml)** · [Changelog](CHANGELOG.md)
+**[Download](../../releases/latest)** · **[Report a bug](https://github.com/rzrMC/BuildModePlus/issues/new?template=bug_report.yml)** · **[Suggest something](https://github.com/rzrMC/BuildModePlus/issues/new?template=feature_request.yml)** · [Changelog](CHANGELOG.md) · [My other mods](https://github.com/topics/rzrmc-dct-mods)
 
 ## What's in it
 
@@ -78,12 +78,13 @@ Tested in game next to: DCT ModKit 0.8.8, Floor Tiles, Second Floor, Area Extens
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | Page Up / Page Down | Upper / ground floor (Second Floor mod) |
 | Esc | Cancel or close |
+| Ctrl+Shift+F5 | Save a bug report (`out\report.txt`), in the game or on the map |
 
 Hover any button on the bar and it tells you what it does.
 
 ## Is it safe / is it a cheat?
 
-It's one Lua script (`BuildModePlus/Scripts/main.lua`). No DLLs, no exe, no internet, no shell commands. It only writes files in its own folder. Outside of that it only reads a few files of other mods: Second Floor's floor file, and the ModKit's `load_order.txt` plus other mods' `mod.json` / `config.json` to see what's installed and which keys they use.
+It's two Lua scripts (`BuildModePlus/Scripts/main.lua`, and `rzrlog.lua` for the logs). No DLLs, no exe, no internet, no shell commands. It only writes files in its own folder. Outside of that it only reads a few files of other mods: Second Floor's floor file, the ModKit's `load_order.txt` plus other mods' `mod.json` / `config.json` to see what's installed and which keys they use, and, for a bug report, the logs of my other mods if you have them.
 
 It doesn't give you anything. Building costs what it normally costs and selling gives the normal sell price. In co-op, stuff like game speed only works for the host.
 
@@ -108,7 +109,9 @@ First check it's really Build Mode+: if it still happens with all mods off, it's
 
 ### The log files
 
-Build Mode+ keeps logs in its `out` folder:
+The easy way: **press Ctrl+Shift+F5** (in the game or on the map) before you quit. That saves `report.txt` in the `out` folder: what the mod is doing right now, your Build Mode+ settings, and all the log files below. If you also run [Supply Cart](https://github.com/rzrMC/SupplyCart), its logs go in the same file. Just drag `report.txt` into the bug form.
+
+Build Mode+ keeps its logs in its `out` folder:
 
 - `ue4ss\Mods\BuildModePlus\out\` if you installed it by hand
 - `DCTMods\BuildModePlus\out\` if you installed it with the ModRack launcher
@@ -117,19 +120,27 @@ Build Mode+ keeps logs in its `out` folder:
 
 | File | What's in it | Send it when |
 |---|---|---|
+| `report.txt` | Everything below, for all my mods you have, plus what the mod is doing right now (Ctrl+Shift+F5) | Always, if you can |
 | `session.log` | What the mod did this session: version, what it found in your game, anything that went wrong | Always |
 | `session_prev.log` | The same, from the time before | You restarted the game since the bug |
 | `blackbox_prev.txt` | The last few seconds of what the mod was doing before the game closed | The game crashed |
-| `crash_latest.txt` | A crash report the mod writes on the next start: the game's error, plus the black box and the log | The game crashed |
+| `crash_latest.txt` | A crash report the mod writes on the next start, if the game closed while a save was loaded: the last thing the mod did, the black box and the log | The game crashed |
 | `errors.log` | Every warning and error, kept across sessions | Only if I ask |
 
-Just drag them into the bug form. There's nothing personal in them: no Windows username, no Steam ID, only what the mod did. The black box is the "Crash recorder" in Settings. Leave it on, it's what makes crashes fixable.
+Just drag them into the bug form. There's nothing personal in them: no Windows username, no Steam ID, only what the mod did. File paths are cut down to the game folder. The black box is the "Crash recorder" in Settings. Leave it on, it's what makes crashes fixable.
 
 ### Known issues
 
 - A few thin cable trays from the ceiling can still show in the upper floor view.
 - Shelves, cable trays and other things that hang on walls or ceilings aren't in the map's build menu. Place those with the game's own build menu.
 - Big game updates might break something until I update it. The mod checks on startup and tells you if any game functions it uses changed.
+
+## More mods
+
+Build Mode+ is one of my Data Center Tycoon mods. They all work on their own, and they share one log system: the bug report (Ctrl+Shift+F5) in any of them holds the logs of all of them. All of them are under the [rzrmc-dct-mods](https://github.com/topics/rzrmc-dct-mods) topic:
+
+- Build Mode+: this one
+- [Supply Cart](https://github.com/rzrMC/SupplyCart): a supply cart you push around the hall
 
 ## Credits
 

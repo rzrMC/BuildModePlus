@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.3
+- One bug report for all my mods: press Ctrl+Shift+F5 (in the game or on the map) and Build Mode+ saves `out\report.txt` with what it's doing right now, your settings and all its logs. If you also run [Supply Cart](https://github.com/rzrMC/SupplyCart), its logs go in the same file, and Supply Cart's report has Build Mode+'s logs too
+- `crash_latest.txt` is back: if the game closed while a save was loaded, the next start writes it with the last thing the mod did, the black box and the log
+- The logs are shared with my other mods through `rzrlog.lua`. Build Mode+ still works on its own, and keeps its log files where they always were
+- File paths in the logs are cut down to the game folder, so a Windows username can never end up in them
+
 ## 1.5.2
 - Settings in the ModRack launcher: map and build keys, how the map opens, the game HUD, snap guides, paste preview, bulldozer, money box, pan and zoom speed, locked items and the crash recorder. They're the same settings as the map's Settings tab, and the two stay in step: change one in the launcher and it's there next time you start the game, change one on the map and the launcher shows it
 - The launcher's key list has a few keys the map can't use (numbers, arrows, numpad). Those get left alone, and the log says so
