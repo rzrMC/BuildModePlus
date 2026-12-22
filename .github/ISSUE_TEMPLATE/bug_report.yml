@@ -50,7 +50,7 @@ body:
     attributes:
       label: Build Mode+ version
       description: At the top of `report.txt`, or what the launcher shows
-      placeholder: "1.5.4"
+      placeholder: "1.5.5"
     validations:
       required: true
 
