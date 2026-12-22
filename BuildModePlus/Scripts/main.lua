@@ -7,7 +7,7 @@
   works with DCT Second Floor if it's installed.
 ]]
 local MOD_NAME, TITLE = "BuildModePlus", "Build Mode+"
-local VERSION = "1.5.4"
+local VERSION = "1.5.5"
 -- the DCT ModKit (what the ModRack launcher installs) runs us from DCTMods\BuildModePlus and hands us a DCT table.
 -- without it we're a plain UE4SS mod in ue4ss\Mods\BuildModePlus. the game's working folder is Win64 either way
 local KIT = type(DCT) == "table" and type(DCT.mod) == "table" and DCT or nil
@@ -2589,10 +2589,34 @@ function MX.spotFree(box, ignore, def)
   return true
 end
 
+-- the game throws away a material nothing wears, and using it after that crashes it. So whatever is only kept in here
+-- is worn by a small hidden block for as long as it's needed
+function MX.holder()
+  local cls = safe(function() return StaticFindObject("/Script/Engine.StaticMeshActor") end)
+  local a = cls and map.world and safe(function() return map.world:SpawnActor(cls, { X = 0, Y = 0, Z = -20000 }, { Pitch = 0, Yaw = 0, Roll = 0 }) end)
+  if not a or not valid(a) then return nil end
+  pcall(function() a:SetActorHiddenInGame(true); a:SetActorEnableCollision(false) end)
+  local c = safe(function() return a.StaticMeshComponent end)
+  if not c or not valid(c) then pcall(function() a:K2_DestroyActor() end); return nil end
+  pcall(function() c:SetMobility(2) end)
+  return { a = a, c = c, n = 0 }
+end
+function MX.hold(h, m)
+  if not h or m == nil then return false end
+  local ok = pcall(function() h.c:SetMaterial(h.n, m) end)
+  if ok then h.n = h.n + 1 end
+  return ok
+end
+function MX.unhold(h) if h and valid(h.a) then pcall(function() h.a:K2_DestroyActor() end) end end
+
 -- tint
 function MX.redMat()
-  if MX.redMID ~= nil then return MX.redMID or nil end
+  if MX.redMID == false then return nil end
+  -- a new world: the material of the old one is gone with it
+  if MX.redMID and MX.redHold and valid(MX.redHold.a) and valid(MX.redMID) then return MX.redMID end
   MX.redMID = false
+  MX.redHold = MX.holder()
+  if not MX.redHold then log("invalid tint material: no holder"); return nil end
   local path = "/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"
   local parent = safe(function() return StaticFindObject(path) end)
   if not valid(parent) and LoadAsset then parent = safe(function() return LoadAsset(path) end) end
@@ -2602,7 +2626,7 @@ function MX.redMat()
     if not valid(mid) then mid = safe(function() return kml:CreateDynamicMaterialInstance(map.world, parent) end) end
     if valid(mid) then
       pcall(function() mid:SetVectorParameterValue(FName("Color"), { R = 1, G = 0.06, B = 0.06, A = 1 }) end)
-      MX.redMID = mid
+      if MX.hold(MX.redHold, mid) then MX.redMID = mid end
     end
   end
   log("invalid tint material: " .. tostring(MX.redMID ~= false))
@@ -4503,6 +4527,7 @@ RegisterHook("/Script/Engine.PlayerController:ClientRestart", function()
     MX.placing, MX.sel_set, MX.undo, MX.redo, MX.blocked = nil, nil, {}, {}, {}
     MX.dead, MX.liveKeys, MX.obs, MX.placedCache, MX.placedAt, MX.clip = {}, nil, nil, nil, nil, nil
     MX.tinted, MX.lit, MX.busyUntil, MX.dozeArm, MX.dozeGroup = {}, {}, nil, nil, nil
+    MX.redMID, MX.redHold, MX.clipHold = nil, nil, nil
     MX.crumb("world load: caches cleared")
   end)
   later(4000, function()
@@ -5071,6 +5096,8 @@ function MX.copy(list)
   for _, e in ipairs(clip) do e.dx, e.dy = e.x - cx, e.y - cy; cost = cost + e.cost end
   MX.clip = { list = clip, cost = cost }
   -- remember each machine's meshes so the paste preview can show real copies
+  MX.unhold(MX.clipHold)
+  MX.clipHold = MX.holder()
   local byKey = {}
   for _, it in ipairs(list) do byKey[it.x .. "," .. it.y] = it end
   for _, e in ipairs(clip) do
@@ -5400,7 +5427,10 @@ function MX.capture(it)
         local rx, ry = rot2(P.X - L.X, P.Y - L.Y, -ayaw)
         local mats = {}
         local n = safe(function() return c:GetNumMaterials() end) or 0
-        for i = 0, math.min(n, 8) - 1 do mats[i] = safe(function() return c:GetMaterial(i) end) end
+        for i = 0, math.min(n, 8) - 1 do
+          local m = safe(function() return c:GetMaterial(i) end)
+          if m ~= nil and MX.hold(MX.clipHold, m) then mats[i] = m end
+        end
         parts[#parts + 1] = { mesh = mesh, mats = mats, n = math.min(n, 8), rx = rx, ry = ry, rz = P.Z - L.Z, p = R.P, y = R.Y - ayaw, r = R.R, s = S3 }
       end
     end
