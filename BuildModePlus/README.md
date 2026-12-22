@@ -74,13 +74,13 @@ Tested in game next to: DCT ModKit 0.8.8, Floor Tiles, Second Floor, Area Extens
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | Page Up / Page Down | Upper / ground floor (Second Floor mod) |
 | Esc | Cancel or close |
-| Ctrl+Shift+F5 | Save a bug report (`out\report.txt`) |
+| Ctrl+Shift+F5 | Make a bug report |
 
 Hover any button on the bar and it tells you what it does.
 
 ## Is it safe / is it a cheat?
 
-It's one Lua script (`BuildModePlus/Scripts/main.lua`). No DLLs, no exe, no internet, no shell commands. It only writes files in its own folder. Outside of that it only reads a few files of other mods: Second Floor's floor file, and the ModKit's `load_order.txt` plus other mods' `mod.json` / `config.json` to see what's installed and which keys they use.
+It's two Lua scripts (`main.lua`, and `rzrlog.lua` for the logs). No DLLs, no exe, no internet, no shell commands. It only writes files in its own folder. Outside of that it only reads a few files of other mods: Second Floor's floor file, and the ModKit's `load_order.txt` plus other mods' `mod.json` / `config.json` to see what's installed and which keys they use, and, for a bug report, UE4SS's own log and the logs of my other mods.
 
 It doesn't give you anything. Building costs what it normally costs and selling gives the normal sell price. In co-op, stuff like game speed only works for the host.
 
@@ -99,7 +99,7 @@ Delete the `BuildModePlus` folder. Anything you built or sold with it stays like
 
 ## Bugs
 
-Logs are in `BuildModePlus\out\`. If something breaks, press Ctrl+Shift+F5 and send me `report.txt`: it has all the logs in one file (and my other mods' logs, if you run them). If the game crashed, `crash_latest.txt` has what the mod was doing right before.
+Press Ctrl+Shift+F5 in the game (after a crash: start it again first), then open `BuildModePlus\out\`. Double-click `Report a bug.url`: the bug form opens with most of it filled in. Say what happened and drag `report.txt` into it. That one file covers all of my mods you have.
 
 Known issues:
 - A few thin cable trays from the ceiling can still show in the upper floor view.
