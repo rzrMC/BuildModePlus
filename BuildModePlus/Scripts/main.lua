@@ -7,7 +7,7 @@
   works with DCT Second Floor if it's installed.
 ]]
 local MOD_NAME, TITLE = "BuildModePlus", "Build Mode+"
-local VERSION = "1.5.3"
+local VERSION = "1.5.4"
 -- the DCT ModKit (what the ModRack launcher installs) runs us from DCTMods\BuildModePlus and hands us a DCT table.
 -- without it we're a plain UE4SS mod in ue4ss\Mods\BuildModePlus. the game's working folder is Win64 either way
 local KIT = type(DCT) == "table" and type(DCT.mod) == "table" and DCT or nil
@@ -66,54 +66,59 @@ local MX = { debugClicks = false }
 MX.KEYCHOICES = { "M", "N", "B", "G", "H", "J", "K", "L", "U", "I", "O", "P", "F4",
   "A", "C", "D", "E", "F", "Q", "R", "S", "T", "V", "W", "X", "Y", "Z",
   "F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12" }
--- logs go to Mods/BuildModePlus/out/
---   session.log, session_prev.log   this run and the one before
---   errors.log                       warnings + errors from every run
---   last_action.txt                  last thing we asked the game to do (look here after a crash)
---   signatures.txt                   game functions we call, diff it after a game update
-MX.L = { level = 2, ring = {}, n = { 0, 0, 0, 0 }, t0 = os.clock(), id = os.date("%Y%m%d-%H%M%S") }
-MX.LVN = { "DEBUG", "INFO ", "WARN ", "ERROR" }
+-- logs: rzrlog.lua, the same file in all of rzr's mods. It writes session.log, errors.log, the crash recorder and the bug
+-- report into out/. On top of that this mod keeps signatures.txt there: the game functions we call, to compare after a
+-- game update
 function MX.file(name, mode, text)
   local f = io.open(OUT .. name, mode)
   if f then f:write(text); f:close(); return true end
   return false
 end
-pcall(function()
-  local f = io.open(OUT .. "session.log", "r")
-  if f then local t = f:read("a"); f:close(); if t and #t > 0 then MX.file("session_prev.log", "w", t) end end
-  MX.file("session.log", "w", "")
-  local e = io.open(OUT .. "errors.log", "r")
-  if e then local t = e:read("a"); e:close(); if t and #t > 120000 then MX.file("errors.log", "w", t:sub(-60000)) end end
-  MX.file("README.txt", "w",
-      TITLE .. " logs.\nsession.log: this session.  session_prev.log: the one before.  errors.log: all warnings and errors.\n"
-      .. "last_action.txt: the last thing the mod asked the game to do (look here after a crash).\n"
-      .. "signatures.txt: game functions the mod uses.\n")
-end)
+do
+  -- 1.5.3 never noticed the way back to the main menu, so its "closed while playing" note can't be trusted: the first
+  -- start of a newer version throws that note and the crash report made from it away
+  local mark = io.open(OUT .. "rzrlog.txt", "r")
+  local old = mark and mark:read("a") or ""
+  if mark then mark:close() end
+  if old:find("rzrlog=1.", 1, true) then
+    MX.file("in_game.txt", "w", "no\n")
+    pcall(os.remove, OUT .. "crash_latest.txt")
+  end
+  local ok, RL = pcall(require, "rzrlog")
+  if not ok or type(RL) ~= "table" then ok, RL = pcall(dofile, DIR .. "Scripts/rzrlog.lua") end
+  local made, l = false, RL
+  if ok and type(RL) == "table" then
+    made, l = pcall(RL.new, { id = MOD_NAME, title = TITLE, version = VERSION, dir = DIR:gsub("/$", ""), repo = "rzrMC/BuildModePlus",
+      after = function(ms, fn) MX.later(ms, fn) end,
+      toast = function(text) MX.notify(text) end,
+      state = function() return MX.bbState and MX.bbState() or "starting" end,
+      now = function() return MX.reportNow() end,
+      desc = function(v) return MX.desc and MX.desc(v) end })
+  end
+  if made then MX.RL = l
+  else  -- rzrlog.lua is missing or broken: the map still works, lines only go to the UE4SS console
+    print("[" .. MOD_NAME .. "] no log files: rzrlog.lua is missing or broken, reinstall Build Mode+ (" .. tostring(l) .. ")\n")
+    local none = function() end
+    MX.RL = { missing = true, bb = none, crumb = none, flush = none, recorder = none, verbose = none, in_game = none,
+      log = function(lv, _, text) if lv > 1 then print("[" .. MOD_NAME .. "] " .. tostring(text) .. "\n") end end }
+  end
+end
 function MX.logAt(lv, s, cat)
-  local L = MX.L
-  if lv < L.level then return end
   s = tostring(s)
   if not cat then
     cat = s:match("^(%a[%w_]*)[ :]")
     cat = cat and cat:lower() or "mod"
     if #cat > 10 then cat = "mod" end
   end
-  local line = string.format("%s t+%.1fs %s [%s] %s", os.date("%H:%M:%S"), os.clock() - L.t0, MX.LVN[lv], cat, s)
-  L.n[lv] = L.n[lv] + 1
-  L.ring[#L.ring + 1] = line
-  if #L.ring > 400 then table.remove(L.ring, 1) end
-  MX.file("session.log", "a", line .. "\n")
-  if lv >= 3 then MX.file("errors.log", "a", L.id .. " " .. line .. "\n") end
-  print("[" .. MOD_NAME .. "] " .. s .. "\n")
+  MX.RL.log(lv, cat, s)
 end
 local function log(s, cat) MX.logAt(2, s, cat) end
 function MX.warn(s, cat) MX.logAt(3, s, cat) end
 function MX.err(s, cat) MX.logAt(4, s, cat) end
+-- a line in the crash recorder
+function MX.bb(...) MX.RL.bb(...) end
 -- breadcrumb before anything risky, so after a crash we know what we were doing
-function MX.crumb(what)
-  MX.file("last_action.txt", "w", os.date("%H:%M:%S ") .. tostring(what) .. "\n")
-  if MX.bb then MX.bb("ACTION " .. tostring(what)); pcall(MX.bbFlush) end
-end
+function MX.crumb(what) MX.RL.crumb(what) end
 -- xpcall with a traceback into the log
 function MX.guard(name, fn, ...)
   local tb = (debug and debug.traceback) or function(m) return m end
@@ -121,8 +126,6 @@ function MX.guard(name, fn, ...)
   if not ok then MX.err((name or "?") .. ": " .. tostring(err), "guard") end
   return ok, err
 end
-MX.L.header = TITLE .. " " .. VERSION .. " session " .. MX.L.id
-MX.file("session.log", "a", "===== " .. MX.L.header .. " =====\n")
 local function safe(f) local ok, r = pcall(f); if ok then return r end; return nil end
 local function valid(o) return o ~= nil and safe(function() return o:IsValid() end) == true end
 -- key objects by address only. asking a dying object for its name can crash
@@ -288,7 +291,7 @@ function MX.restoreKept()
 end
 pcall(MX.restoreKept)
 loadConfig()
-MX.L.level = cfg.verbose and 1 or 2
+MX.RL.verbose(cfg.verbose == true)
 -- take over what was changed in the launcher since we last looked
 function MX.launcherSync()
   if not KIT then return end
@@ -354,6 +357,7 @@ local function later(ms, fn)
   if ExecuteInGameThreadWithDelay then ExecuteInGameThreadWithDelay(ms, run)
   else ExecuteWithDelay(ms, function() ExecuteInGameThread(run) end) end
 end
+MX.later = later
 local function allOf(cls)
   -- use the build registry, not FindAllOf. FindAllOf also hands back actors that are
   -- being destroyed and touching those crashes
@@ -2349,6 +2353,24 @@ function MX.footprint(def)
   MX.fp = MX.fp or {}
   local k = valid(def) and okey(def) or "?"
   if MX.fp[k] then return MX.fp[k] end
+  -- the game knows best: for many items it works the size out itself and the numbers in the item are only a stand-in
+  local sub = MX.buildSub
+  if not valid(sub) then sub = safe(function() return FindFirstOf("BaquBuildSubsystem") end); MX.buildSub = sub end
+  if k ~= "?" and valid(sub) then
+    local fp = safe(function()
+      local c, r, e = {}, {}, {}
+      sub:GetWorldFootprint(def, MX.transform(0, 0, 0, 0), c, r, e)
+      if type(e.X) == "number" and e.X >= 1 and e.Y >= 1 and type(c.X) == "number" and math.abs(r.Yaw or 0) < 0.5 then
+        return { ext = { X = e.X, Y = e.Y, Z = e.Z }, cen = { X = c.X, Y = c.Y, Z = c.Z }, game = true }
+      end
+    end)
+    if fp then
+      MX.fp[k] = fp
+      MX.logAt(1, string.format("size of %s: %.0f x %.0f x %.0f, middle %.0f,%.0f,%.0f", tostring(textOf(safe(function() return def.DisplayName end))),
+        fp.ext.X * 2, fp.ext.Y * 2, fp.ext.Z * 2, fp.cen.X, fp.cen.Y, fp.cen.Z), "fits")
+      return fp
+    end
+  end
   local ext = safe(function() local e = def.FootprintExtent; return { X = e.X, Y = e.Y, Z = e.Z } end)
   local cen = safe(function() local c = def.FootprintCenter; return { X = c.X, Y = c.Y, Z = c.Z } end) or { X = 0, Y = 0, Z = 0 }
   if not ext or (ext.X or 0) < 1 then
@@ -2499,16 +2521,36 @@ function MX.obb(x, y, z, yaw, fp)
   local cz = z + (fp.cen.Z or 0)
   return { x = cx, y = cy, ex = fp.ext.X, ey = fp.ext.Y, c = c, s = s, z0 = cz - (fp.ext.Z or 100), z1 = cz + (fp.ext.Z or 100) }
 end
-function MX.overlap(A, B)
+-- the game's own placement rules of an item: may it overlap, by how much, and can others stand on it (raised floors).
+-- (Asking the game itself, BaquBuildSubsystem:ValidatePlacement, is no option: its answer holds a text, and getting that
+-- through Lua again and again breaks the game's memory. It crashed after some hundred calls.)
+MX.ruleOf = {}
+function MX.rules(def)
+  local k = valid(def) and okey(def) or nil
+  if not k then return { check = true, tol = 2 } end
+  local r = MX.ruleOf[k]
+  if not r then
+    r = { check = safe(function() return def.Placement.bCheckOverlap end) ~= false,
+      tol = clamp(tonumber(safe(function() return def.Placement.OverlapTolerance end)) or 2, 2, 25),
+      floor = safe(function() return def.Placement.bSupportsBuilding end) == true }
+    MX.ruleOf[k] = r
+  end
+  return r
+end
+-- do two boxes overlap by more than tol, and by how much
+function MX.overlap(A, B, tol)
+  tol = tol or 2
   if A.z1 <= B.z0 + 1 or B.z1 <= A.z0 + 1 then return false end
   local dx, dy = B.x - A.x, B.y - A.y
+  local least = math.huge
   for _, ax in ipairs({ { A.c, A.s }, { -A.s, A.c }, { B.c, B.s }, { -B.s, B.c } }) do
     local d = math.abs(dx * ax[1] + dy * ax[2])
     local ra = A.ex * math.abs(A.c * ax[1] + A.s * ax[2]) + A.ey * math.abs(-A.s * ax[1] + A.c * ax[2])
     local rb = B.ex * math.abs(B.c * ax[1] + B.s * ax[2]) + B.ey * math.abs(-B.s * ax[1] + B.c * ax[2])
-    if d >= ra + rb - 2 then return false end
+    if d >= ra + rb - tol then return false end
+    least = math.min(least, ra + rb - d)
   end
-  return true
+  return true, least
 end
 -- is this spot free? returns ok, name of what's in the way
 function MX.obstacles()
@@ -2522,7 +2564,7 @@ function MX.obstacles()
       local pk = parent ~= nil and valid(parent) and okey(parent) or nil
       local loc = safe(function() local l = p.a:K2_GetActorLocation(); return { X = l.X, Y = l.Y, Z = l.Z } end)
       if loc then
-        list[#list + 1] = { k = k, pk = pk, z = loc.Z, box = MX.obb(loc.X, loc.Y, loc.Z, MX.yawOf(p.a), MX.footprint(p.def)),
+        list[#list + 1] = { k = k, pk = pk, z = loc.Z, floor = MX.rules(p.def).floor, box = MX.obb(loc.X, loc.Y, loc.Z, MX.yawOf(p.a), MX.footprint(p.def)),
           name = textOf(safe(function() return p.def.DisplayName end)) or "something" }
       end
     end
@@ -2530,10 +2572,19 @@ function MX.obstacles()
   MX.obs = { at = now, list = list }
   return list
 end
-function MX.spotFree(box, ignore)
-  local ignoreKey = ignore and okey(ignore)
+-- our own look at it, the game decides when it gets built
+function MX.spotFree(box, ignore, def)
+  local r = MX.rules(def)
+  if not r.check then return true end
+  local ignoreKey = ignore and okey(ignore) or false
   for _, o in ipairs(MX.obstacles()) do
-    if o.k ~= ignoreKey and o.pk ~= ignoreKey and (not MX.onFloor or MX.onFloor(o.z)) and MX.overlap(box, o.box) then return false, o.name end
+    if o.k ~= ignoreKey and o.pk ~= ignoreKey and not o.floor and (not MX.onFloor or MX.onFloor(o.z)) then
+      local hit, deep = MX.overlap(box, o.box, r.tol)
+      if hit then
+        return false, o.name, string.format("%s, %.0f cm deep; box %.0f x %.0f z %.0f to %.0f, theirs %.0f x %.0f z %.0f to %.0f, allowed %.0f",
+          o.name, deep, box.ex, box.ey, box.z0, box.z1, o.box.ex, o.box.ey, o.box.z0, o.box.z1, r.tol)
+      end
+    end
   end
   return true
 end
@@ -2709,7 +2760,7 @@ function MX.updateGhost(mx, my)
     mv.def = mv.def or MX.defOf(mv.it.a)
     mv.fp = mv.fp or (mv.def and MX.footprint(mv.def)) or { ext = { X = 50, Y = 50, Z = 100 }, cen = { X = 0, Y = 0, Z = 0 } }
     mv.box = MX.obb(gx, gy, mv.orig.z, mv.yaw, mv.fp)
-    mv.ok, mv.why = MX.spotFree(mv.box, mv.it.a)
+    mv.ok, mv.why = MX.spotFree(mv.box, mv.it.a, mv.def or MX.defOf(mv.it.a))
     MX.tint(mv.it.a, not mv.ok)
     if mv.ok then MX.status(nil) else MX.status("Can't place here: " .. tostring(mv.why) .. " is in the way", true) end
   end
@@ -2917,10 +2968,10 @@ function MX.placeGhost(mx, my)
   elseif not pl.x then return end
   local fp = MX.footprint(pl.item.def)
   local box = MX.obb(pl.x, pl.y, MX.buildZ(), pl.yaw, fp)
-  pl.ok, pl.why = MX.spotFree(box, nil)
-  pl.reason = false
+  pl.ok, pl.why = MX.spotFree(box, nil, pl.item.def)
+  pl.reason, pl.guess = false, not pl.ok
   local refused = MX.blocked[MX.spotKey(pl.item.def, pl.x, pl.y, pl.yaw)]
-  if pl.ok and refused then pl.ok, pl.why, pl.reason = false, refused, true end
+  if refused then pl.ok, pl.why, pl.reason, pl.guess = false, refused, true, false end
   -- ask the builder for its preview each frame: the game can replace it, and an old one may already be freed
   local b = pl.builder and MX.builder()
   -- the game swaps its preview right after a placement. wait, then restart the session like its build mode does
@@ -2988,7 +3039,11 @@ function MX.confirmPlace()
   local pl = MX.placing
   if not pl or not pl.x then return "keep" end
   if pl.why == "afford" then toast("Not enough money for " .. pl.item.name, 3); return "keep" end
-  if pl.ok == false then toast(pl.reason and tostring(pl.why) or ("Can't place it there: " .. tostring(pl.why) .. " is in the way"), 3); return "keep" end
+  -- red because something seems to be in the way: let the game decide, it says why when it doesn't want it
+  if pl.ok == false and not pl.guess then
+    toast(pl.reason and tostring(pl.why) or ("Can't place it there: " .. tostring(pl.why) .. " is in the way"), 3)
+    return "keep"
+  end
   local before = MX.keysNow()
   local ok, why = MX.placeAt(pl.item.def, pl.x, pl.y, pl.yaw, pl.item)
   log(string.format("place %s at %.0f,%.0f: %s %s", pl.item.name, pl.x, pl.y, tostring(ok), tostring(why)))
@@ -4443,7 +4498,7 @@ RegisterHook("/Script/Engine.PlayerController:ClientRestart", function()
   ExecuteInGameThread(function()
     savedHudVis = nil
     mapReset(); mapOpenFlag = false; MX.announce(false)
-    MX.cat, MX.defByKey, MX.fpCache = nil, nil, nil
+    MX.cat, MX.defByKey, MX.fpCache, MX.ruleOf = nil, nil, nil, {}
     if MX.K then K.picCache = {} end
     MX.placing, MX.sel_set, MX.undo, MX.redo, MX.blocked = nil, nil, {}, {}, {}
     MX.dead, MX.liveKeys, MX.obs, MX.placedCache, MX.placedAt, MX.clip = {}, nil, nil, nil, nil, nil
@@ -4465,6 +4520,7 @@ end)
 
 local function slowTick()
   if MX.bbFlush then pcall(MX.bbFlush) end
+  if MX.watchMenu then pcall(MX.watchMenu) end
   pcall(applyHideGameHud)
 end
 local function fastTick()
@@ -5047,6 +5103,30 @@ function MX.pasteGhost(mx, my)
   MX.pasteOutline(mx, my)
   MX.pastePreview(mx, my)
 end
+-- which of the copies fit where they'd land now. Checked again when the group moves, and twice a second for things that
+-- moved in the meantime
+function MX.pasteCheck(spots)
+  local now, z = os.clock(), MX.buildZ()
+  local key = string.format("%.0f|%.0f|%d|%s", spots[1].x, spots[1].y, MX.pasteYaw or 0, tostring(z))
+  local f = MX.pasteFit
+  if f and f.clip == MX.clip and f.key == key and now - f.at < (#spots > 40 and 1.5 or 0.5) then return f end
+  f = { clip = MX.clip, key = key, at = now, ok = {}, how = {}, n = 0, cost = 0 }
+  for i, sp in ipairs(spots) do
+    local free, why, how = MX.spotFree(MX.obb(sp.x, sp.y, z, sp.yaw, MX.footprint(sp.e.def)), nil, sp.e.def)
+    if not free then f.how[i] = how end
+    local refused = MX.blocked[MX.spotKey(sp.e.def, sp.x, sp.y, sp.yaw)]
+    if refused then free = false; f.why = f.why or tostring(refused)
+    elseif not free then f.why = f.why or (tostring(why) .. " is in the way") end
+    f.ok[i] = free
+    if free then f.n = f.n + 1; f.cost = f.cost + (sp.e.cost or 0) end
+  end
+  f.afford = (MX.money() or 0) >= f.cost
+  local bits = {}
+  for i = 1, #spots do bits[i] = f.ok[i] and "1" or "0" end
+  f.look = table.concat(bits) .. tostring(f.afford)
+  MX.pasteFit = f
+  return f
+end
 function MX.pasteOutline(mx, my)
   local spots = MX.pasteSpots(mx, my)
   if not spots then return end
@@ -5056,24 +5136,33 @@ function MX.pasteOutline(mx, my)
     local r = math.max(ext.X, ext.Y)
     x0, y0, x1, y1 = math.min(x0, s.x - r), math.min(y0, s.y - r), math.max(x1, s.x + r), math.max(y1, s.y + r)
   end
-  local cash = MX.money() or 0
-  local ok = cash >= MX.clip.cost
-  MX.drawFootprint((x0 + x1) / 2, (y0 + y1) / 2, MX.buildZ(), 0, { X = (x1 - x0) / 2, Y = (y1 - y0) / 2 }, ok and S.ok or S.bad)
-  MX.status(string.format("Paste %d %s  ·  %s  ·  R to turn  ·  right-click to stop", #spots, #spots == 1 and "thing" or "things",
-      MX.moneyLabel(MX.clip.cost)), not ok)
+  local f = MX.pasteCheck(spots)
+  local all = f.n == #spots
+  MX.drawFootprint((x0 + x1) / 2, (y0 + y1) / 2, MX.buildZ(), 0, { X = (x1 - x0) / 2, Y = (y1 - y0) / 2 },
+    (not f.afford or f.n == 0) and S.bad or all and S.ok or S.warn)
+  local what
+  if f.n == 0 then what = "Can't paste here: " .. tostring(f.why)
+  elseif not f.afford then what = "Not enough money: " .. MX.moneyLabel(f.cost)
+  elseif all then what = string.format("Paste %d %s  ·  %s", #spots, #spots == 1 and "thing" or "things", MX.moneyLabel(f.cost))
+  else what = string.format("%d of %d fit  ·  %s  ·  %s", f.n, #spots, MX.moneyLabel(f.cost), tostring(f.why)) end
+  MX.status(what .. "  ·  R to turn  ·  right-click to stop", not f.afford or f.n == 0)
   MX.statusAt(mx, my)
 end
 function MX.pasteHere(mx, my)
   local spots = MX.pasteSpots(mx, my)
   if not spots then return end
-  if (MX.money() or 0) < MX.clip.cost then toast("Not enough money to paste this (" .. MX.moneyLabel(MX.clip.cost) .. ")", 3); return end
+  MX.obs, MX.pasteFit = nil, nil                     -- look again right before building
+  local f = MX.pasteCheck(spots)
+  if not f.afford then toast("Not enough money to paste this (" .. MX.moneyLabel(f.cost) .. ")", 3); return end
   local before = MX.keysNow()
   local done, why = 0, nil
-  for _, s in ipairs(spots) do
+  -- the red ones too: the game decides, and it only takes money for what gets built
+  for i, s in ipairs(spots) do
     local ok, w = MX.placeAt(s.e.def, s.x, s.y, s.yaw, nil)
+    if ok and f.how[i] then log(tostring(s.e.name) .. " was red, but the game built it: " .. f.how[i], "fits") end
     if ok then done = done + 1 else why = why or w end
   end
-  MX.placedAt = nil; MX.obs = nil; map.needScan = true
+  MX.placedAt = nil; MX.obs = nil; MX.pasteFit = nil; map.needScan = true
   if done > 0 then MX.recordPlaced(before, "paste " .. done .. (done == 1 and " thing" or " things")) end
   if done == #spots then toast("Placed " .. done .. (done == 1 and " thing" or " things"), 1, 0, 0, "Check")
   else toast("Placed " .. done .. " of " .. #spots .. (why and ("  ·  " .. tostring(why)) or ""), 2) end
@@ -5320,7 +5409,7 @@ function MX.capture(it)
 end
 function MX.pasteClear()
   for _, g in ipairs(MX.pasteActors or {}) do pcall(function() g.a:K2_DestroyActor() end) end
-  MX.pasteActors, MX.pasteAt, MX.pasteRed = nil, nil, nil
+  MX.pasteActors, MX.pasteAt, MX.pasteRed, MX.pasteFit = nil, nil, nil, nil
 end
 function MX.pasteSpawn()
   MX.pasteClear()
@@ -5373,14 +5462,19 @@ do
         end
       end
     end
-    local red = (MX.money() or 0) < (MX.clip and MX.clip.cost or 0)
-    if red ~= MX.pasteRed then
-      MX.pasteRed = red
-      local mid = red and MX.redMat() or nil
+    -- red: the ones that don't fit, or all of them without the money
+    local f = MX.pasteCheck(spots)
+    if f.look ~= MX.pasteRed then
+      MX.pasteRed = f.look
+      local mid = MX.redMat()
       for _, g in ipairs(MX.pasteActors) do
-        for i = 0, g.part.n - 1 do
-          local m = red and mid or g.part.mats[i]
-          if m then pcall(function() g.c:SetMaterial(i, m) end) end
+        local red = not f.afford or not f.ok[g.e]
+        if red ~= (g.red == true) then
+          g.red = red
+          for i = 0, g.part.n - 1 do
+            local m = red and mid or g.part.mats[i]
+            if m then pcall(function() g.c:SetMaterial(i, m) end) end
+          end
         end
       end
     end
@@ -5412,44 +5506,24 @@ do
   end
 end
 
--- black box ---------------------------------------------------
--- ring buffer of the last ~400 calls, flushed to out/blackbox.txt every 0.25s
-MX.BB, MX.bbDirty = {}, false
-local function desc(v)
-  local t = type(v)
-  if t == "table" then
+-- crash recorder ----------------------------------------------
+-- how our own things look in the crash recorder (the recorder itself is in rzrlog.lua)
+function MX.desc(v)
+  if type(v) == "table" then
     if v.key then return (v.name and (tostring(v.name) .. "#") or (v.kind and (v.kind .. "#") or "#")) .. tostring(v.key) end
-    if v.X then return string.format("(%.0f,%.0f,%.0f)", v.X or 0, v.Y or 0, v.Z or 0) end
     if v.item and v.item.name then return "placing " .. v.item.name end
-    return "{}"
-  elseif t == "number" then return (math.floor(v) == v) and tostring(v) or string.format("%.1f", v)
-  elseif t == "string" then return '"' .. v:sub(1, 40) .. '"'
-  elseif t == "userdata" then local ok, k = pcall(okey, v); return "obj@" .. tostring(ok and k or "?")
-  end
-  return tostring(v)
-end
-function MX.bb(name, ...)
-  local parts = {}
-  for i = 1, select("#", ...) do parts[#parts + 1] = desc((select(i, ...))) end
-  local c = os.clock()
-  MX.BB[#MX.BB + 1] = string.format("%s.%03d  %-26s %s", os.date("%H:%M:%S"), math.floor((c % 1) * 1000), name, table.concat(parts, "  "))
-  if #MX.BB > 400 then table.remove(MX.BB, 1) end
-  MX.bbDirty = true
+  elseif type(v) == "userdata" then local ok, k = pcall(okey, v); return "obj@" .. tostring(ok and k or "?") end
 end
 function MX.bbState()
   local function k(x) return x and (x.key or "?") or "-" end
-  return string.format("state: map=%s mode=%s tool=%s dozer=%s placing=%s moving=%s pie=%s sel=%s items=%s undo=%d searching=%s overlay=%s clip=%s",
+  return string.format("map=%s mode=%s tool=%s dozer=%s placing=%s moving=%s pie=%s sel=%s items=%s undo=%d searching=%s overlay=%s clip=%s",
     tostring(map.open), tostring(MX.mode), tostring(MX.tool), tostring(MX.dozer),
     MX.placing and MX.placing.item and MX.placing.item.name or "-", MX.moving and k(MX.moving.it) or "-", k(MX.pie), k(map.sel),
     tostring(map.items and #map.items or 0), #(MX.undo or {}), tostring(MX.searching), tostring(cfg.mapOverlay), MX.clip and #MX.clip.list or 0)
 end
 function MX.bbFlush()
-  if cfg.blackBox == false then return end
-  if not MX.bbDirty then return end
-  MX.bbDirty = false
-  local body = TITLE .. " " .. VERSION .. " black box, newest last. Written every 0.25 s; after a crash this shows what the mod did last.\n"
-    .. MX.bbState() .. "\n\n" .. table.concat(MX.BB, "\n") .. "\n"
-  MX.file("blackbox.txt", "w", body)
+  MX.RL.recorder(cfg.blackBox ~= false)
+  MX.RL.flush()
 end
 
 -- record calls into the game from the mod's own functions
@@ -5470,31 +5544,21 @@ for _, n in ipairs(WATCH) do
   end
 end
 
--- crash report, written on the next start
-function MX.crashReport()
-  -- keep the last session's black box so it survives this session; if the game crashed,
-  -- out/blackbox_prev.txt shows what the mod did right before it
-  local prevBB = nil
-  pcall(function() local f = io.open(OUT .. "blackbox.txt", "r"); if f then prevBB = f:read("a"); f:close() end end)
-  if prevBB then MX.file("blackbox_prev.txt", "w", prevBB) end
-end
-pcall(MX.crashReport)
 MX.bb("loaded", VERSION)
--- rzr's shared logs (rzrlog.lua, the same in every one of these mods). Build Mode+ keeps its own log files; rzrlog adds
--- crash_latest.txt (after the game closed while a save was loaded), the marker other mods find us by, and the
--- one-file bug report with the logs of all of them (Ctrl+Shift+F5).
-do
-  local ok, RL = pcall(require, "rzrlog")
-  if not ok then ok, RL = pcall(dofile, DIR .. "Scripts/rzrlog.lua") end
-  if ok and type(RL) == "table" then
-    local ok2, l = pcall(RL.new, { id = MOD_NAME, title = TITLE, version = VERSION, dir = DIR:gsub("/$", ""), attach = true,
-      print = function() end })
-    if ok2 then MX.RL = l else MX.warn("shared logs: " .. tostring(l)) end
-  else
-    MX.warn("shared logs: rzrlog.lua missing (" .. tostring(RL) .. ")")
-  end
+-- playing or not: with a save loaded we have a body in the world, in the main menu we don't. Without this, closing the
+-- game from the main menu looked like a crash
+function MX.inGame(yes) MX.playing = yes == true; MX.noBody = 0; pcall(MX.RL.in_game, MX.playing) end
+function MX.watchMenu()
+  if not MX.playing then return end
+  local now = os.clock()
+  if now - (MX.menuAt or 0) < 1 then return end
+  MX.menuAt = now
+  if not valid(MX.myPC) then MX.myPC = localController() end
+  local pawn = valid(MX.myPC) and safe(function() return MX.myPC.Pawn end)
+  if valid(pawn) then MX.noBody = 0; return end
+  MX.noBody = (MX.noBody or 0) + 1
+  if MX.noBody >= 2 then log("back in the main menu", "world"); MX.inGame(false) end
 end
-function MX.inGame(yes) if MX.RL then pcall(MX.RL.in_game, yes) end end
 -- a short message: the ModKit's toast where it runs us, the map's status tag while the map is open, else the log
 function MX.notify(text)
   if KIT and type(KIT.toast) == "function" and pcall(KIT.toast, text, "info") then return end
@@ -5505,17 +5569,20 @@ function MX.notify(text)
   end
   log(text)
 end
+-- what we know right now, for the bug report
+function MX.reportNow()
+  local t = {}
+  for k, v in pairs(cfg) do if type(v) ~= "table" then t[#t + 1] = k .. "=" .. tostring(v) end end
+  table.sort(t)
+  local c = MX.check
+  return MX.bbState() .. "\nstarted from " .. (KIT and "DCTMods (DCT ModKit)" or "ue4ss\\Mods") .. ", keys " .. tostring(MX.KEYCHOICES[cfg.keyMap or 1])
+    .. " and " .. tostring(MX.KEYCHOICES[cfg.keyBuild or 3]) .. "\ngame check: " .. (c and string.format("%d functions missing, %d changed, %d fields missing",
+      #(c.miss or {}), #(c.changed or {}), #(c.fieldMiss or {})) or "not done yet") .. "\nsettings: " .. table.concat(t, " ")
+end
 function MX.bugReport()
-  if not MX.RL then return MX.notify("Bug report: rzrlog.lua is missing, reinstall Build Mode+") end
-  pcall(MX.bbFlush)
-  local extra = MX.bbState() .. "\nsettings: " .. (function()
-    local t = {}
-    for k, v in pairs(cfg) do if type(v) ~= "table" then t[#t + 1] = k .. "=" .. tostring(v) end end
-    table.sort(t); return table.concat(t, " ")
-  end)()
-  MX.RL.report(extra)
-  log("bug report saved to out/report.txt", "bug")
-  MX.notify("Bug report saved: BuildModePlus\\out\\report.txt")
+  if MX.RL.missing then return MX.notify("Bug report: rzrlog.lua is missing, reinstall Build Mode+") end
+  MX.bbFlush()
+  MX.RL.bug_report()
 end
 -- hands off for a few seconds after we change something
 function MX.busy(sec) MX.busyUntil = math.max(MX.busyUntil or 0, os.clock() + (sec or 3)); MX.bb("busy", sec or 3) end
