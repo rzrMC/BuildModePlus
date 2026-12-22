@@ -7,7 +7,7 @@
   works with DCT Second Floor if it's installed.
 ]]
 local MOD_NAME, TITLE = "BuildModePlus", "Build Mode+"
-local VERSION = "1.5.2"
+local VERSION = "1.5.3"
 -- the DCT ModKit (what the ModRack launcher installs) runs us from DCTMods\BuildModePlus and hands us a DCT table.
 -- without it we're a plain UE4SS mod in ue4ss\Mods\BuildModePlus. the game's working folder is Win64 either way
 local KIT = type(DCT) == "table" and type(DCT.mod) == "table" and DCT or nil
@@ -4293,7 +4293,7 @@ function MX.pollKeys()
   local ctrl, shift, alt
   for _, e in pairs(MX.kh) do
     if e.engine and not e.bound then
-      if open or e.name == mk or e.name == bk then
+      if open or e.name == mk or e.name == bk or e.always then
         -- "just pressed" catches a tap that goes down and up inside one frame (fast typing, macros);
         -- held-down only stands in when we don't get every frame
         local down = MX.down(pc, e.engine)
@@ -4451,6 +4451,7 @@ RegisterHook("/Script/Engine.PlayerController:ClientRestart", function()
     MX.crumb("world load: caches cleared")
   end)
   later(4000, function()
+    pcall(function() MX.inGame(gameState() ~= nil) end)
     -- the startup check can run before a save is loaded, so look at the world fields again now
     pcall(function()
       if not MX.check then return end
@@ -5479,6 +5480,43 @@ function MX.crashReport()
 end
 pcall(MX.crashReport)
 MX.bb("loaded", VERSION)
+-- rzr's shared logs (rzrlog.lua, the same in every one of these mods). Build Mode+ keeps its own log files; rzrlog adds
+-- crash_latest.txt (after the game closed while a save was loaded), the marker other mods find us by, and the
+-- one-file bug report with the logs of all of them (Ctrl+Shift+F5).
+do
+  local ok, RL = pcall(require, "rzrlog")
+  if not ok then ok, RL = pcall(dofile, DIR .. "Scripts/rzrlog.lua") end
+  if ok and type(RL) == "table" then
+    local ok2, l = pcall(RL.new, { id = MOD_NAME, title = TITLE, version = VERSION, dir = DIR:gsub("/$", ""), attach = true,
+      print = function() end })
+    if ok2 then MX.RL = l else MX.warn("shared logs: " .. tostring(l)) end
+  else
+    MX.warn("shared logs: rzrlog.lua missing (" .. tostring(RL) .. ")")
+  end
+end
+function MX.inGame(yes) if MX.RL then pcall(MX.RL.in_game, yes) end end
+-- a short message: the ModKit's toast where it runs us, the map's status tag while the map is open, else the log
+function MX.notify(text)
+  if KIT and type(KIT.toast) == "function" and pcall(KIT.toast, text, "info") then return end
+  if map and map.open and MX.status then
+    pcall(MX.status, text, false)
+    later(3000, function() if MX.statusText == text then pcall(MX.status, nil) end end)
+    return
+  end
+  log(text)
+end
+function MX.bugReport()
+  if not MX.RL then return MX.notify("Bug report: rzrlog.lua is missing, reinstall Build Mode+") end
+  pcall(MX.bbFlush)
+  local extra = MX.bbState() .. "\nsettings: " .. (function()
+    local t = {}
+    for k, v in pairs(cfg) do if type(v) ~= "table" then t[#t + 1] = k .. "=" .. tostring(v) end end
+    table.sort(t); return table.concat(t, " ")
+  end)()
+  MX.RL.report(extra)
+  log("bug report saved to out/report.txt", "bug")
+  MX.notify("Bug report saved: BuildModePlus\\out\\report.txt")
+end
 -- hands off for a few seconds after we change something
 function MX.busy(sec) MX.busyUntil = math.max(MX.busyUntil or 0, os.clock() + (sec or 3)); MX.bb("busy", sec or 3) end
 for _, n in ipairs({ "moveTo", "placeAt", "sell", "pasteHere", "doUndo", "doRedo", "duplicate", "rotate", "dozeGroupGo" }) do
@@ -5978,6 +6016,11 @@ MX.SHORTCUTS = { V = "select", X = "doze" }
 if ModifierKey then
   bindCombo(Key.C, { "CONTROL" }, MX.copyKey)
   bindCombo(Key.V, { "CONTROL" }, MX.pasteKey)
+  -- the bug report works in the game and on the map
+  if Key.F5 then
+    bindCombo(Key.F5, { "CONTROL", "SHIFT" }, function() MX.guard("report", MX.bugReport) end)
+    keyEntry(Key.F5).always = true
+  end
 end
 
 -- camera: keys zoom toward the cursor too, and a soft pull keeps you near the hall
