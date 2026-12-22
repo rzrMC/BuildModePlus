@@ -1,7 +1,7 @@
 {
   "id": "BuildModePlus",
   "name": "Build Mode+",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "author": "users",
   "description": "Top-down map and build mode. See your whole hall, click machines to upgrade, move or sell them, and build, copy, paste and bulldoze from the map.",
   "main": "Scripts/main.lua",

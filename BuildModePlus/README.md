@@ -74,6 +74,7 @@ Tested in game next to: DCT ModKit 0.8.8, Floor Tiles, Second Floor, Area Extens
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | Page Up / Page Down | Upper / ground floor (Second Floor mod) |
 | Esc | Cancel or close |
+| Ctrl+Shift+F5 | Save a bug report (`out\report.txt`) |
 
 Hover any button on the bar and it tells you what it does.
 
@@ -98,7 +99,7 @@ Delete the `BuildModePlus` folder. Anything you built or sold with it stays like
 
 ## Bugs
 
-Logs are in `BuildModePlus\out\`. If something breaks, send me `session.log`, and `blackbox_prev.txt` too if the game crashed (it has the last few seconds of what the mod was doing).
+Logs are in `BuildModePlus\out\`. If something breaks, press Ctrl+Shift+F5 and send me `report.txt`: it has all the logs in one file (and my other mods' logs, if you run them). If the game crashed, `crash_latest.txt` has what the mod was doing right before.
 
 Known issues:
 - A few thin cable trays from the ceiling can still show in the upper floor view.
