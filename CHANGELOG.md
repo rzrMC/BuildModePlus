@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.5
+- Fixed a possible crash with the paste preview. The game cleans up materials nothing uses anymore, and the preview could still use one of those: after you sold the machine you copied, when a copy turned red a while later, or after loading another save. They're kept alive now for as long as they're needed
+
 ## 1.5.4
 - Fixed: a crash report was written after a normal exit too. The mod never noticed you were back in the main menu, so the next start thought the game had crashed. The first start of this version clears that old report
 - Paste shows what fits before you click: copies with something in the way turn red, and the hint says how many fit, what's in the way and what it costs
