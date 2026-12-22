@@ -20,10 +20,10 @@ https://github.com/user-attachments/assets/afda8fdb-47a6-4cf9-aa1a-3b0bfd1228ac
 
 **Build (B)**
 - The whole build catalog, split up by category, with search and favourites. Stuff other mods add shows up too
-- Live preview while placing: green if it fits, red if it doesn't, and the price next to it
+- Live preview while placing: green if it fits, red with what's in the way if it doesn't, and the price next to it
 - Snap guides to line things up with what's already there
 - Select (V): drag a box around a group to copy it
-- Paste (Ctrl+V): drop copies with a 3D preview, R to turn them
+- Paste (Ctrl+V): drop copies with a 3D preview, R to turn them. Copies with something in the way turn red before you click, and you only pay for the ones that get built
 - Bulldozer (X): click twice to demolish and you get the normal sell price back. Shift+click skips the confirm, or drag a box to clear an area
 - Undo / redo for all of it
 
@@ -78,13 +78,13 @@ Tested in game next to: DCT ModKit 0.8.8, Floor Tiles, Second Floor, Area Extens
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | Page Up / Page Down | Upper / ground floor (Second Floor mod) |
 | Esc | Cancel or close |
-| Ctrl+Shift+F5 | Save a bug report (`out\report.txt`), in the game or on the map |
+| Ctrl+Shift+F5 | Make a bug report, in the game or on the map |
 
 Hover any button on the bar and it tells you what it does.
 
 ## Is it safe / is it a cheat?
 
-It's two Lua scripts (`BuildModePlus/Scripts/main.lua`, and `rzrlog.lua` for the logs). No DLLs, no exe, no internet, no shell commands. It only writes files in its own folder. Outside of that it only reads a few files of other mods: Second Floor's floor file, the ModKit's `load_order.txt` plus other mods' `mod.json` / `config.json` to see what's installed and which keys they use, and, for a bug report, the logs of my other mods if you have them.
+It's two Lua scripts (`BuildModePlus/Scripts/main.lua`, and `rzrlog.lua` for the logs). No DLLs, no exe, no internet, no shell commands. It only writes files in its own folder. Outside of that it only reads a few files of other mods: Second Floor's floor file, the ModKit's `load_order.txt` plus other mods' `mod.json` / `config.json` to see what's installed and which keys they use, and, for a bug report, UE4SS's own log and the logs of my other mods if you have them. The report is saved in the `out` folder of each of my mods.
 
 It doesn't give you anything. Building costs what it normally costs and selling gives the normal sell price. In co-op, stuff like game speed only works for the host.
 
@@ -103,31 +103,40 @@ Delete the `BuildModePlus` folder. Anything you built or sold with it stays like
 
 ## Found a bug?
 
-**[Report it here](https://github.com/rzrMC/BuildModePlus/issues/new?template=bug_report.yml)**. It's a short form, and it asks for everything I need. You can also post in the Build Mode+ thread on the game's Discord (#mod-showcase).
+**[Report it here](https://github.com/rzrMC/BuildModePlus/issues/new?template=bug_report.yml)**. The mod fills in most of the form for you, see below. You can also post in the Build Mode+ thread on the game's Discord (#mod-showcase).
 
 First check it's really Build Mode+: if it still happens with all mods off, it's a game bug, and those go to the game's own #bug-reports.
 
-### The log files
+### Sending a good bug report
 
-The easy way: **press Ctrl+Shift+F5** (in the game or on the map) before you quit. That saves `report.txt` in the `out` folder: what the mod is doing right now, your Build Mode+ settings, and all the log files below. If you also run [Supply Cart](https://github.com/rzrMC/SupplyCart), its logs go in the same file. Just drag `report.txt` into the bug form.
-
-Build Mode+ keeps its logs in its `out` folder:
-
-- `ue4ss\Mods\BuildModePlus\out\` if you installed it by hand
-- `DCTMods\BuildModePlus\out\` if you installed it with the ModRack launcher
+1. In the game, press **Ctrl+Shift+F5** (it works on the map too). After a crash: start the game again and press it then.
+2. Open Build Mode+'s `out` folder:
+   - `DCTMods\BuildModePlus\out\` if you use the ModRack launcher
+   - `ue4ss\Mods\BuildModePlus\out\` if you installed it by hand
+3. Double-click **`Report a bug.url`**. It opens the bug form with the version, game version, install and mod list already filled in.
+4. Say what happened, and drag **`report.txt`** into the log box at the bottom.
 
 (In Steam: right-click the game > Manage > Browse local files, then go from there.)
 
-| File | What's in it | Send it when |
-|---|---|---|
-| `report.txt` | Everything below, for all my mods you have, plus what the mod is doing right now (Ctrl+Shift+F5) | Always, if you can |
-| `session.log` | What the mod did this session: version, what it found in your game, anything that went wrong | Always |
-| `session_prev.log` | The same, from the time before | You restarted the game since the bug |
-| `blackbox_prev.txt` | The last few seconds of what the mod was doing before the game closed | The game crashed |
-| `crash_latest.txt` | A crash report the mod writes on the next start, if the game closed while a save was loaded: the last thing the mod did, the black box and the log | The game crashed |
-| `errors.log` | Every warning and error, kept across sessions | Only if I ask |
+One report covers all of my mods. If you also have [Supply Cart](https://github.com/rzrMC/SupplyCart), you still press the keys once, and every mod's `out` folder gets the same `report.txt`.
 
-Just drag them into the bug form. There's nothing personal in them: no Windows username, no Steam ID, only what the mod did. File paths are cut down to the game folder. The black box is the "Crash recorder" in Settings. Leave it on, it's what makes crashes fixable.
+<details><summary>What's in the out folder</summary>
+
+| File | What's in it |
+|---|---|
+| `report.txt` | The answers for the bug form, what went wrong at a glance, what my mods know right now, the last things they did in order, and all the logs below |
+| `Report a bug.url` | A link to the bug form with those answers in it |
+| `session.log`, `session_prev.log` | What the mod did this session, and the one before |
+| `errors.log` | Warnings and errors of every session |
+| `blackbox.txt`, `blackbox_prev.txt` | The crash recorder: the last few hundred things the mod did |
+| `crash_latest.txt` | Written on the next start if the game closed while you were playing |
+| `signatures.txt` | The game functions the mod uses, to compare after a game update |
+
+</details>
+
+There's nothing personal in them: no Windows username, no Steam ID, and file paths are cut down to the game folder. The report does list the mods you have installed. Nothing gets sent by itself, you decide what goes in the form.
+
+Leave the "Crash recorder" in Settings on, it's what makes crashes fixable.
 
 ### Known issues
 

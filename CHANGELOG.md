@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.4
+- Fixed: a crash report was written after a normal exit too. The mod never noticed you were back in the main menu, so the next start thought the game had crashed. The first start of this version clears that old report
+- Paste shows what fits before you click: copies with something in the way turn red, and the hint says how many fit, what's in the way and what it costs
+- Fixed: placing something new on top of a machine looked fine (green) until you clicked. Now it's red right away. Things you can build on, like raised floors, don't count as in the way
+- Fixed: many items (shelves, power boxes and more) had the wrong size on the map, a 1 x 1 m square. Their outline while placing now has the real size
+- Bug reports got a lot easier. Ctrl+Shift+F5 makes `report.txt` and a `Report a bug.url` link that opens the bug form with your versions, install and mod list already filled in
+- New log system, the same one in all of my mods. With more than one of them you get one report and one message instead of one from each, with everything they did in one list. An error that repeats every frame doesn't fill the log anymore
+
 ## 1.5.3
 - One bug report for all my mods: press Ctrl+Shift+F5 (in the game or on the map) and Build Mode+ saves `out\report.txt` with what it's doing right now, your settings and all its logs. If you also run [Supply Cart](https://github.com/rzrMC/SupplyCart), its logs go in the same file, and Supply Cart's report has Build Mode+'s logs too
 - `crash_latest.txt` is back: if the game closed while a save was loaded, the next start writes it with the last thing the mod did, the black box and the log
